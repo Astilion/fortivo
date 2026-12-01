@@ -170,6 +170,16 @@
   komunikat dwa razy z rzędu dziś nie restartuje toastu), cofania tylko pól dotkniętych serii —
   nie całego snapshotu `exercises`, bo nadpisałby edycje zrobione po kopiowaniu. Toast leży na
   przycisku „Zakończ trening".
+- **Zalecenia Play Console dla 0.6.9** (2026-11-29).
+  1. **Edge-to-edge:** SDK 54 wymusza je na Androidzie 16. Sprawdzone w codziennym użyciu
+     (Android 16) i na emulatorze z nawigacją 3-przyciskową. Bez działań.
+  2. **Wycofane API (`setStatusBarColor` / `setNavigationBarColor`):** źródłem jest `StatusBarModule`
+     z RN i `com.google.android.material`, nie nasz kod. U nas jest tylko martwy prop `backgroundColor`
+     w `<StatusBar>` (`app/_layout.tsx:217`). Usunąć przy najbliższej zmianie tego pliku.
+     Ostrzeżenie Play przez to nie zniknie.
+  3. **R8 (optymalizacja, zoptymalizowane zmniejszanie zasobów, AGP 9):** razem z aktualizacją SDK Expo,
+     w osobnym wydaniu z pełnym smoke'iem. Decyzja z pozycji R8 (2026-11-04: `-optimize`
+     niepotrzebne) bez zmian.
 
 ## Nieużywane zależności (kandydaci do usunięcia lub zagospodarowania)
 
