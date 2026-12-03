@@ -15,7 +15,7 @@ const mockOpenDatabaseAsync = openDatabaseAsync as jest.MockedFunction<
 >;
 const mockLoggerError = logger.error as jest.Mock;
 
-// Verbatim from Sentry FORTIVO-8 (0.6.8+27).
+// Verbatim from Sentry FORTIVO-8 (0.6.8+27, dashboard stats on 2026-11-24).
 const DEAD_CONNECTION_ERROR = new Error(
   "Call to function 'NativeDatabase.prepareAsync' has been rejected.\n→ Caused by: java.lang.NullPointerException: java.lang.NullPointerException",
 );
