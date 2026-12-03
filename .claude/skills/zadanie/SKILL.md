@@ -29,11 +29,11 @@ wiadomością `**Przerwane:** <powód w jednym zdaniu>` + to, czego brakuje, że
 
 Przeczytaj pliki jak w `/start` (bez sprawdzania rozjazdu i bez raportu): `docs/STATUS.md`,
 `docs/private/ROADMAP.md`, nagłówki `docs/BACKLOG.md`, ostatnie 10 wpisów `docs/DECISIONS.md`.
-Brak `docs/private/` (np. sesja w chmurze) → zamiast prywatnej czytaj `docs/ROADMAP.md`
-i zaznacz to w opisie PR.
-
 Przerwij i zgłoś, gdy:
 
+- brak `docs/private/` — bez niego nie ma roboczej ROADMAP ani `AUTOPILOT.md`; publiczna
+  `docs/ROADMAP.md` nie jest zamiennikiem. W chmurze dowiązanie `docs/private/` robi
+  prompt zadania,
 - zadania nie ma w ROADMAP ani BACKLOG (wskaż najbliższą pozycję, jeśli jest),
 - zadanie jest sprzeczne z wpisem w `DECISIONS.md` (podaj datę i tytuł wpisu),
 - zadanie jest za mgliste, żeby ustalić zakres i oczekiwany wynik.
@@ -48,6 +48,9 @@ Jeśli zadanie zmienia którąkolwiek z tych rzeczy, **nie piszesz kodu** — pr
 - Sentry (`bootstrapCrashReporting`, guardraile, zgoda, ścieżka `logger.error`),
 - `app.json`, `eas.json`,
 - politykę prywatności (`constants/Links.ts`, treść polityki, Data Safety).
+
+Strefą planu **nie są**: nowe lub zmienione testy w `__tests__/` ani zmiany bez wpływu
+na działanie aplikacji (np. eksport istniejącej funkcji na potrzeby testów).
 
 To samo, gdy dopiero w trakcie kodowania okaże się, że diff wchodzi w strefę: cofnij kod
 i przejdź na plan.
@@ -83,9 +86,11 @@ w opisie dokładny output błędu i co próbowałeś.
 
 - Commity wg „Commit message rules” w `CLAUDE.md`: angielski, imperative, ≤ 72 znaki,
   bez numerów milestone'ów, atomowe (test + poprawka może być jednym commitem).
-- Na końcu, w tej samej gałęzi, osobny commit `docs: ...` z formatami z `/koniec`:
-  - `docs/STATUS.md` — wg szablonu; `main` = `git rev-parse --short origin/main`;
-    to zadanie w „W toku” jako PR czekający na review.
+- Na końcu, w tej samej gałęzi, osobny commit `docs: ...` z formatami z `/koniec`.
+  Numer PR-a znasz dopiero po `gh pr create`, więc ten commit robisz w kroku 7.
+  - `docs/STATUS.md` — wg szablonu, opisuje stan **po merge'u** tego PR-a: zadanie
+    w „Zrobione ostatnio” z numerem PR (`#<nr>`), nie w „W toku”;
+    `main` = `git rev-parse --short origin/main`.
   - `docs/DECISIONS.md` — **tylko dopisz** na końcu, i tylko gdy był realny wybór
     między alternatywami. Wcześniejszych wpisów nie ruszasz.
   - `docs/BACKLOG.md` — nowy dług odkryty po drodze; spłacony oznacz zamknięciem z datą.
@@ -95,7 +100,8 @@ w opisie dokładny output błędu i co próbowałeś.
 
 ## 7. Push i PR
 
-`git push -u origin claude/<krótka-nazwa>` → `gh pr create --base main`.
+`git push -u origin claude/<krótka-nazwa>` → `gh pr create --base main` → commit `docs: ...`
+z kroku 6 (z numerem PR) → `git push`.
 Tytuł = subject głównego commita (angielski). Opis po polsku:
 
 ```markdown
