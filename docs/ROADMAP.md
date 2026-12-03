@@ -64,10 +64,10 @@ Kryteria zaliczenia:
 | Testerzy z ≥4 treningami w drugim tygodniu | ≥60% |
 | Pierwszy trening <48 h od instalacji | ≥50% |
 
-### ⏳ M1.17 — dług techniczny i testy (tor równoległy)
+### 🔜 M1.17 — dług techniczny i testy
 
-Kod bety jest zamrożony poza bugfixami, więc to naturalne okno na rzeczy, które nie
-zmieniają zachowania. Pozycje długu: `BACKLOG.md`.
+Rzeczy, które nie zmieniają zachowania aplikacji, a zabezpieczają każdą kolejną migrację
+i refactor. Pierwsza w kolejce: CI. Pozycje długu: `BACKLOG.md`.
 
 - siatka testowa na prawdziwym SQLite in-memory (adapter na `better-sqlite3`) zamiast
   mocków — testy runnera migracji (fresh install, idempotencja, atomowość kroku,
@@ -81,9 +81,9 @@ zmieniają zachowania. Pozycje długu: `BACKLOG.md`.
   = test integracyjny · budżet całej suity poniżej 10 s · ❌ bez Detoxa (e2e =
   sformalizowany ręczny smoke odhaczany przed każdym buildem)
 
-### 🚀 Publiczny launch — koniec Fazy 1
+### ✅ Publiczny launch — koniec Fazy 1
 
-Produkcja Google Play po zaliczeniu bety.
+Produkcja Google Play: 0.6.5 od 4 listopada 2026 (UE + EOG).
 
 ---
 
@@ -101,11 +101,18 @@ mierzenia, czy wraca. Paywall ma jedną premierę i nie może wyjść pusty.
 - cel tygodniowy na dashboardzie + licznik tygodni z rzędu — świadomie **nie** dzienny
   streak; na siłowni dni wolne są częścią planu, nie porażką
 - prośba o recenzję po trzecim ukończonym treningu / pierwszym rekordzie
-- anonimowa analityka produktowa, hostowana w UE, model zgody do rozstrzygnięcia przed v0.7
-  (por. `DECISIONS.md` 2026-08-31); kilkanaście zdarzeń, zero danych treningowych.
+- anonimowa analityka produktowa, hostowana w UE, **opt-in** — ten sam model zgody co raporty
+  błędów (`DECISIONS.md` 2026-08-31, 2026-12-02); kilkanaście zdarzeń, zero danych treningowych.
   **Granica święta: dane treningowe ≠ telemetria**
-- import JSON jako lustro istniejącego eksportu — domyka pętlę bezpieczeństwa danych,
-  daje pełną ścieżkę zmiany telefonu i jest generalną próbą migracji local→cloud
+- **automatyczna kopia zapasowa na Dysku Google użytkownika** — zakres dostępu niewrażliwy,
+  bez naszego serwera; **jego** chmura, nie nasza. Rozbraja największe ryzyko produktu
+  (utrata telefonu = utrata danych) bez budowania backendu
+- przywracanie przez import JSON (lustro istniejącego eksportu) — z kopii na Dysku albo
+  z pliku wskazanego ręcznie; domyka pętlę bezpieczeństwa danych i daje pełną ścieżkę
+  zmiany telefonu
+- komunikat w profilu i onboardingu: „Twoje dane są tylko na tym telefonie — włącz kopię
+  zapasową"
+- polityka prywatności i formularz Data Safety zaktualizowane przed wydaniem
 
 ### ⏳ v0.8 „Logging & trust"
 
@@ -115,11 +122,6 @@ mierzenia, czy wraca. Paywall ma jedną premierę i nie może wyjść pusty.
 - własna klawiatura do logowania: kopiuj poprzednią serię, ustaw wszystkim, +/−
 - kalkulator talerzy i szacowane 1RM w miejscu logowania
 - supersety w UI — kolumna w bazie istnieje od dawna, brakuje wyłącznie interfejsu
-- **automatyczna kopia lokalna** do folderu wybranego przez użytkownika (jego Dysk,
-  jego Dropbox — **jego** chmura, nie nasza). Rozbraja największe ryzyko produktu
-  (utrata telefonu = utrata danych) bez budowania chmury
-- komunikat w profilu i onboardingu: „Twoje dane są tylko na tym telefonie — ustaw
-  kopię zapasową"
 
 ### ⏳ v0.9 „Premium content"
 
@@ -139,32 +141,32 @@ mierzenia, czy wraca. Paywall ma jedną premierę i nie może wyjść pusty.
 Warunek wejścia: pełne statystyki + co najmniej jedna paczka planów + 2–3 narzędzia
 logowania. Model i cennik są poza tym dokumentem.
 
-### ⏳ „Wrapped" — listopad
+### ⏳ „Wrapped" — 2027
 
 Podsumowanie roku w formacie Stories: treningi i łączny czas, tonaż z relatable
 przelicznikiem, top ćwiczenie, rekordy, najmocniejszy miesiąc. Technicznie: render
 widoku do obrazka + istniejący share sheet. **Zawsze darmowe** — to marketing, nie
-feature premium. Musi być w sklepie przed połową listopada, bo później traci sens.
+feature premium. Edycja 2026 nie powstała; pierwsza w 2027 (`DECISIONS.md` 2026-12-02).
 
 ---
 
-## 🚪 Faza 3 — konto, backup i sync
+## 🚪 Faza 3 — konto i sync
 
-Cel to **nie** „multi-device sync", tylko (a) przeniesienie danych na nowy telefon
-i (b) dane widoczne dla trenera (Faza 4). Multi-device jest produktem ubocznym.
-Około 80% danych w tej aplikacji jest append-only i nie konfliktuje wcale, co pozwala
-dowozić wartość etapami.
+Cel to **nie** „multi-device sync", tylko dane widoczne dla trenera (Faza 4).
+Przeniesienie danych na nowy telefon załatwia od v0.7 kopia na Dysku Google użytkownika,
+więc konto i własna chmura powstają **razem z panelem trenera**, nie wcześniej
+(`DECISIONS.md` 2026-12-02). Multi-device jest produktem ubocznym. Około 80% danych
+w tej aplikacji jest append-only i nie konfliktuje wcale, co pozwala dowozić wartość etapami.
 
 **Bramka wejścia — obie muszą puścić:**
 
-1. **popyt zmierzony, nie założony** — automatyczna kopia lokalna z v0.8 gasi
-   większość realnej potrzeby; chmura musi obronić resztę
+1. **popyt zmierzony, nie założony** — przejście przez bramkę Fazy 4 (panel trenera);
+   kopia na Dysku z v0.7 gasi potrzebę backupu bez naszej chmury
 2. **warunki techniczne** — stabilne ID (M1.17), import JSON (v0.7), testy migracyjne
 
-**Etapy:** konto + kopia w chmurze (zero konfliktów, największa wartość całej fazy) →
-push append-only + pobieranie planów (to już wystarcza pod panel trenera) → pełny sync
-dwukierunkowy (najtrudniejszy i najmniej wartościowy kawałek; może czekać dowolnie
-długo).
+**Etapy:** konto + push append-only + pobieranie planów (to już wystarcza pod panel
+trenera) → pełny sync dwukierunkowy (najtrudniejszy i najmniej wartościowy kawałek;
+może czekać dowolnie długo).
 
 **Reguły przyjęte z góry:** backend w regionie UE od pierwszego dnia — regionu nie
 zmienisz później · schemat chmury wg klasyfikacji tabel (co się synchronizuje, co
