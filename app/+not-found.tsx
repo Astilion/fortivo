@@ -1,6 +1,7 @@
 import { Link, Stack } from 'expo-router';
 import { StyleSheet, Text, View } from 'react-native';
 import colors from '@/constants/Colors';
+// CI red test: new Date().toISOString().split('T')[0]
 
 export default function NotFoundScreen() {
   return (
