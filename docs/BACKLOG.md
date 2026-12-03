@@ -9,20 +9,21 @@
 ## Otwarte pozycje audytu (→ M1.17)
 
 - **D8** — `saveWorkoutExercises` = DELETE + reinsert z nowymi ID (stąd guard blokujący edycję aktywnego treningu). Docelowo UPSERT + diff-prune jak w `saveActiveWorkoutSnapshot`.
-- **D9** — zero testów dla `workoutService` (snapshot round-trip, `seedActualsFromLastSession`) i migracji. Plan w `strategia-testow.md` (SQLite in-memory przez better-sqlite3).
+- **D9** — brak testów rdzenia `workoutService` (snapshot round-trip, `seedActualsFromLastSession`, autosave
+  UPSERT + diff-prune) i migracji. `__tests__/services/workoutService.test.ts` istnieje, ale na mockach pokrywa
+  tylko wygasanie sesji, tydzień i szczegóły historii. Plan w `docs/private/fable-review/strategia-testow.md`
+  (SQLite in-memory przez better-sqlite3).
 - **D10** — seed 272 ćwiczeń przy każdym boocie, bez transakcji.
 - **D11** — N+1 w `getWorkoutExercises` (do JOIN/IN).
 - **D12** — typy kłamiące na granicy serwis→UI (`WeeklyPlanDay.workout` non-null vs `null` + `as WeeklyPlan`, `{id,name} as Workout` w mailboxie).
-- **D13** — polska odmiana liczebników („2 treningów"); wzorzec istnieje w `WorkoutCard.getExerciseLabel`, wynieść jako `utils/plural.ts`.
-  **Zamknięte 2026-11-02 (0.6.5):** `utils/plural.ts` (`polishPlural`) + test; użyte w Historii, Moim Treningu („serie”),
-  szczegółach gotowca i obu kartach treningów (stary `getExerciseLabel` mylił się dla 22–24).
 
 ## Reszta / drobne
 
 - Reszta **D6** — pełne przejście loaderów na `useAsyncLoader`.
 - Reszta **D14** — drobne.
 - `jest-expo` wciąż w `dependencies`.
-- Import/restore danych — domyka pętlę bezpieczeństwa; wysoko po becie.
+- Import/restore danych — domyka pętlę bezpieczeństwa; zaplanowane w v0.7 razem z automatyczną kopią
+  na Google Drive użytkownika (`DECISIONS.md`, 2026-12-02).
 - `originalError` → `cause` w `ServiceError`. Od 0.6.1 obsłużone błędy docierają do Sentry
   przez `logger.error`, ale `ServiceError` niesie tylko polski komunikat — przyczyna SQLite
   widoczna jest wyłącznie w osobnym zdarzeniu z warstwy serwisu.
@@ -36,9 +37,8 @@
 - **Sesja instalacyjna nigdy nie raportuje** (2026-09-04). `bootstrapCrashReporting()` biegnie
   raz przy ładowaniu modułu `app/_layout.tsx`, więc zgoda udzielona w onboardingu działa
   dopiero od kolejnego startu aplikacji — a pierwsza sesja jest tą o najwyższym ryzyku
-  (migracje na świeżej bazie, seed 272 ćwiczeń). Skutek dla bety: **metryka crash-free
-  z kryteriów M1.16 jest lekko zawyżona**, bo nie obejmuje sesji instalacyjnych — czytać ją
-  z tym zastrzeżeniem. Re-init w trakcie sesji świadomie odrzucony (`DECISIONS.md`,
+  (migracje na świeżej bazie, seed 272 ćwiczeń). Skutek: metryka crash-free nie obejmuje
+  sesji instalacyjnych i jest lekko zawyżona. Re-init w trakcie sesji świadomie odrzucony (`DECISIONS.md`,
   2026-08-31); ewentualne wyjście to przesunięcie decyzji o `Sentry.init` za odczyt zgody
   w tej samej sesji, nie ponowna inicjalizacja klienta.
 - **Breadcrumby `network.event` znikają zamiast być przycinane** (2026-09-04). W ostatnim
@@ -50,38 +50,6 @@
 - `VIBRATE` zablokowane w `app.json` (2026-08-31, nieużywane). `expo-notifications` z M2.1
   dokłada to uprawnienie — przy wdrażaniu przypomnień lokalnych trzeba je usunąć
   z `blockedPermissions`, inaczej powiadomienia nie zawibrują, a przyczyna będzie niewidoczna.
-- **R8/ProGuard praktycznie wyłączony** (2026-09-11, build 16). Play raportuje 1% zaciemnienia
-  kodu, brak pliku mapowania i optymalizację „niski"; Google sugeruje włączenie. Świadomie
-  odłożone poza okno bety — to zmiana wpływająca na runtime, a kod bety jest zamrożony.
-  Dodatkowo włączenie R8 wymaga wysyłania mapowań ProGuarda do Sentry, inaczej stosy natywne
-  przestaną być czytelne dokładnie wtedy, gdy zaczną przychodzić. Do rozważenia w M1.17
-  albo v0.7.
-  **Termin (2026-11-03):** przy wydaniu 0.6.5 Play Console pokazał „Optymalizacja kodu DEX poniżej progu —
-  zaciemnianie kodu 1%”. Próg 25% dotyczy aplikacji z > 10 MB DEX (0.6.5: 19,7 MB). Wg Android vitals od
-  **lutego 2027** Play może obniżać widoczność i pokazywać ostrzeżenie na stronie w sklepie; publikacji nie
-  blokuje. → **0.6.6, priorytet 1**, razem z wysyłką mapowań do Sentry.
-  **W toku 2026-11-04 (0.6.6):** `expo-build-properties` (`enableMinifyInReleaseBuilds`, `enableShrinkResourcesInReleaseBuilds`)
-  + `experimental_android.enableAndroidGradlePlugin` w pluginie Sentry (wtyczka Gradle 5.11.0, automatyczna wysyłka
-  mapowań R8 i symboli natywnych). Zamknąć po smoke'u 0.6.6 i odczycie wskaźnika w Play Console.
-  **Build 0.6.6 (2026-11-04):** `r8.json` w AAB — zaciemnianie ~89% (bez: 10,61%), wycinanie ~89% (bez: 10,94%),
-  **optymalizacja 0%** (`isOptimizationsEnabled: false` — szablon RN/Expo używa `proguard-android.txt`, nie
-  `-optimize`). DEX 19,7 → 7,9 MB, `res/` 973 → 825 plików, mapowanie `proguard.map` 26,6 MB w metadanych AAB,
-  mapowanie w Sentry potwierdzone. Jeśli Play oznaczy optymalizację jako poniżej progu — osobna wersja z
-  `proguard-android-optimize.txt` (własny config plugin) i pełnym smoke'iem; optymalizacja R8 częściej psuje
-  biblioteki z refleksją.
-  **Play Console (2026-11-04):** ostrzeżenie „Optymalizacja kodu DEX poniżej progu” zniknęło dla 0.6.6 —
-  optymalizacja 0% nie jest oznaczana. `-optimize` niepotrzebne. Pozycję zamknąć po smoke'u i wydaniu 0.6.6.
-- **Nieskompresowane DEX-y w AAB: 39,6 MB** (2026-09-11, build 16). Podejrzenie:
-  `expo-dev-client` siedzi w `dependencies`, nie `devDependencies` (dodany `4a8d6cc`
-  2026-09-04 na potrzeby lokalnego dev buildu), więc kompiluje się także do wydania
-  produkcyjnego. Do sprawdzenia w Eksploratorze pakietów aplikacji przez porównanie rozmiaru
-  pobierania z wersją 0.2.1 z marca (sprzed dev clienta). Jeśli potwierdzone — wykluczyć
-  z buildów release. Nie blokuje bety.
-  **Zamknięte 2026-11-02 (0.6.5):** potwierdzone i naprawione. Przeniesienie do `devDependencies` nie
-  pomaga (autolinking SDK 54 skanuje też devDependencies); hook `scripts/eas-exclude-dev-client.js`
-  wyklucza 7 paczek dev clienta z autolinkingu w profilu production. AAB 0.6.4 → 0.6.5: 79,2 → 62,1 MB,
-  DEX 37,8 → 19,7 MB (4 → 3 pliki), natywne arm64 23,0 → 18,3 MB; wypadły ML Kit (`libbarhopper_v3.so`
-  + 3 modele `.tflite`), Jetpack Compose, Apollo. Rozmiar pobierania w Sklepie Play (telefon autora, 0.6.5): **15 MB**; porównania z 0.6.4 nie mierzono.
 - **Zgoda na raporty u aktualizujących z 0.5.x** (audyt bety #2, 2026-09-24; niski priorytet).
   Onboarding się nie powtarza, więc kto przeszedł go przed modelem opt-in, pytania o zgodę nie
   zobaczy nigdzie poza Profilem. To samo dotyczy przesunięcia palcem za slajd zgody i
@@ -96,8 +64,6 @@
   z **D8**. `create-workout.tsx` / `edit-workout.tsx` wołają `createWorkout`/`updateWorkout` i
   `saveWorkoutExercises` osobno; retry po błędzie duplikuje trening. Poprawka: jedna metoda
   serwisu w jednej transakcji. Szczegóły: raport #11.
-  przed `saveWorkoutExercises` w `create-workout.tsx` — walidacja wyżej już
-  wyklucza pustą listę (2026-10-22, zostawiony w hotfixie 0.6.3 celowo).
 - **Etykieta „Zresetuj” w potwierdzeniu resetu bazy** (2026-10-03). Podczas smoke'a 0.6.2
   przypadkowe potwierdzenie skasowało bazę na emulatorze. Kod działa zgodnie z założeniem
   (reset tylko przez `confirmAction`), ale „Zresetuj” obok „Anuluj” łatwo pomylić przy
@@ -133,6 +99,107 @@
   oraz pojedyncze `runAsync` spoza `runInTransaction` (waga, pomiary, ulubione, profil). Po reconnect wywołanym
   przez transakcję one też trafiają w nowe połączenie, ale same go nie odnawiają. Kierunek: pozycja
   „`withExclusiveTransactionAsync` + przepchnięcie `txn` przez `_...InTx`” wyżej.
+- Screenshoty w README (`assets/screenshots/`) z 2026-05-24 — ekrany od tego czasu zmienione
+  (30 commitów); nazwy `current-workout.tsx.png` i `active-workout.tsx.png` są zamienione
+  względem ekranów (podpisy w README są poprawne). (nowe 2026-10-17)
+- **„Cofnij" dla „Zastosuj do kolejnych serii"** (2026-11-15, 0.6.7). Kopiowanie działa bez
+  cofania (decyzja w `DECISIONS.md`). Wymaga: opcjonalnej akcji w `toastStore` (`showToast(message, type, action?)`)
+  i przycisku w `components/Toast.tsx`, dłuższego czasu ekspozycji przy akcji, nonce'a (ten sam
+  komunikat dwa razy z rzędu dziś nie restartuje toastu), cofania tylko pól dotkniętych serii —
+  nie całego snapshotu `exercises`, bo nadpisałby edycje zrobione po kopiowaniu. Toast leży na
+  przycisku „Zakończ trening".
+- **Zalecenia Play Console dla 0.6.9** (2026-11-29).
+  1. **Edge-to-edge:** SDK 54 wymusza je na Androidzie 16. Sprawdzone w codziennym użyciu
+     (Android 16) i na emulatorze z nawigacją 3-przyciskową. Bez działań — **zamknięte 2026-11-29**.
+  2. **Wycofane API (`setStatusBarColor` / `setNavigationBarColor`):** źródłem jest `StatusBarModule`
+     z RN i `com.google.android.material`, nie nasz kod. U nas jest tylko martwy prop `backgroundColor`
+     w `<StatusBar>` (`app/_layout.tsx:217`). Usunąć przy najbliższej zmianie tego pliku.
+     Ostrzeżenie Play przez to nie zniknie.
+  3. **R8 (optymalizacja, zoptymalizowane zmniejszanie zasobów, AGP 9):** razem z aktualizacją SDK Expo,
+     w osobnym wydaniu z pełnym smoke'iem. Decyzja z pozycji R8 (sekcja „Zamknięte”, 2026-11-04:
+     `-optimize` niepotrzebne) bez zmian.
+
+## Z listy błędów bety (zweryfikowane w kodzie 2026-12-02)
+
+Źródło: `docs/private/archiwum/milestone-beta-bugfix.md`. Zamknięte w kodzie i pominięte: B-3 (lista
+ćwiczeń odświeża się na focus — `useRefreshOnFocus` w `exercises.tsx`, `6937ebc`), #7 (status dni liczony dla całego
+tygodnia — `useWeeklyPlanData`), trening z planu w inny dzień (tap w dowolny dzień startuje jego trening).
+Już śledzone wyżej/niżej: N+1 (D11), PR detection, multi-measurement.
+
+- **Usuwanie wpisu z historii** — brak takiej akcji (w `services/` nie ma `DELETE FROM workout_history`).
+  Przy wdrażaniu: `confirmAction` + sprawdzić skutki dla `exercise_progress` i statystyk.
+- **Niedzielny ptaszek znika** (#8) — w kodzie nie widać błędu (`getCompletedWorkoutsThisWeek` +
+  `getWeekStart(weekStartsOn)`); niepotwierdzone, do odtworzenia na urządzeniu.
+- **Duplikat nazwy po ponownym skopiowaniu gotowca** (#9) — `copyPresetWorkoutToUserWorkouts` zapisuje
+  `preset.name` bez sprawdzenia; drugi trening o tej samej nazwie bez komunikatu.
+- **Po skopiowaniu gotowca** `router.back()` zostaje w zakładce „Gotowe” — rozważyć przejście do
+  „Moje treningi”.
+- **Audyt tagów `measurementType`** ćwiczeń distance/time w `constants/exercises.json` (reszta B-1).
+- Pomysły UX (P2), nic z tego nie istnieje w kodzie: słowniczek dla początkujących, filtrowanie historii,
+  personalizacja (imię w profilu → powitanie na Home), teksty motywacyjne na Home, kalendarz wykonanych
+  treningów po tapnięciu na Home, krótki opis tabów, bardziej „ludzkie” opisy gotowców, wygląd
+  `body-measurements` wyrównany do `weight-tracking`, ćwiczenie własne bez skrótu do YouTube.
+
+## Zaparkowane z handoffu v0.6
+
+- PR detection rewrite (per rep-range, jeden PR/sesja, heaviest-single; E1RM → premium).
+- Measurement-type UI logic (hide/show weight/RPE/tempo per typ ćwiczenia).
+- Multi-measurement rendering + wykresy.
+- Backfill `workout_name` w starych `exercise_progress` (zostawione null by design).
+- Edycja `measurementType` ćwiczenia z historią → dziwny render (warn/disable).
+- Zmiana nazwy ćwiczenia w trakcie aktywnego treningu nie dociera do sesji
+  (2026-10-22, smoke 0.6.3). `activeWorkoutStore` trzyma kopię ćwiczenia z chwili
+  dodania; finisz zapisuje snapshot ze starą nazwą, kolejna sesja ma już nową. Dane
+  serii i powiązanie z ćwiczeniem poprawne — różni się tylko etykieta w jednym wpisie
+  historii. Niski priorytet; rozważyć przy pracy nad edycją ćwiczeń z historią
+  (pozycja wyżej).
+
+## Zamknięte
+
+> Archiwum spłaconego długu. Treść wpisów bez zmian, przeniesiona 2026-12-02.
+
+- **D1–D7, D15** — zamknięte 2026-08-11 w M1.15 (`9fae822`). Szczegóły w
+  `docs/private/fable-review/audyt-techniczny.md`.
+- **D13** — polska odmiana liczebników („2 treningów"); wzorzec istnieje w `WorkoutCard.getExerciseLabel`, wynieść jako `utils/plural.ts`.
+  **Zamknięte 2026-11-02 (0.6.5):** `utils/plural.ts` (`polishPlural`) + test; użyte w Historii, Moim Treningu („serie”),
+  szczegółach gotowca i obu kartach treningów (stary `getExerciseLabel` mylił się dla 22–24).
+- **Nieużywane zależności `react-hook-form`, `date-fns`** — **zamknięte 2026-06-10** (`d1f2de1`), obie usunięte
+  z `package.json`.
+- **`exerciseStore` — read errors przez `error.message` zamiast `userMessage`** — **zamknięte** (stwierdzone
+  2026-12-02): `store/exerciseStore.ts` mapuje `ServiceError.userMessage`.
+- **R8/ProGuard praktycznie wyłączony** (2026-09-11, build 16). Play raportuje 1% zaciemnienia
+  kodu, brak pliku mapowania i optymalizację „niski"; Google sugeruje włączenie. Świadomie
+  odłożone poza okno bety — to zmiana wpływająca na runtime, a kod bety jest zamrożony.
+  Dodatkowo włączenie R8 wymaga wysyłania mapowań ProGuarda do Sentry, inaczej stosy natywne
+  przestaną być czytelne dokładnie wtedy, gdy zaczną przychodzić. Do rozważenia w M1.17
+  albo v0.7.
+  **Termin (2026-11-03):** przy wydaniu 0.6.5 Play Console pokazał „Optymalizacja kodu DEX poniżej progu —
+  zaciemnianie kodu 1%”. Próg 25% dotyczy aplikacji z > 10 MB DEX (0.6.5: 19,7 MB). Wg Android vitals od
+  **lutego 2027** Play może obniżać widoczność i pokazywać ostrzeżenie na stronie w sklepie; publikacji nie
+  blokuje. → **0.6.6, priorytet 1**, razem z wysyłką mapowań do Sentry.
+  **W toku 2026-11-04 (0.6.6):** `expo-build-properties` (`enableMinifyInReleaseBuilds`, `enableShrinkResourcesInReleaseBuilds`)
+  + `experimental_android.enableAndroidGradlePlugin` w pluginie Sentry (wtyczka Gradle 5.11.0, automatyczna wysyłka
+  mapowań R8 i symboli natywnych). Zamknąć po smoke'u 0.6.6 i odczycie wskaźnika w Play Console.
+  **Build 0.6.6 (2026-11-04):** `r8.json` w AAB — zaciemnianie ~89% (bez: 10,61%), wycinanie ~89% (bez: 10,94%),
+  **optymalizacja 0%** (`isOptimizationsEnabled: false` — szablon RN/Expo używa `proguard-android.txt`, nie
+  `-optimize`). DEX 19,7 → 7,9 MB, `res/` 973 → 825 plików, mapowanie `proguard.map` 26,6 MB w metadanych AAB,
+  mapowanie w Sentry potwierdzone. Jeśli Play oznaczy optymalizację jako poniżej progu — osobna wersja z
+  `proguard-android-optimize.txt` (własny config plugin) i pełnym smoke'iem; optymalizacja R8 częściej psuje
+  biblioteki z refleksją.
+  **Play Console (2026-11-04):** ostrzeżenie „Optymalizacja kodu DEX poniżej progu” zniknęło dla 0.6.6 —
+  optymalizacja 0% nie jest oznaczana. `-optimize` niepotrzebne. Pozycję zamknąć po smoke'u i wydaniu 0.6.6.
+  **Zamknięte 2026-12-02:** 0.6.6 wydane, R8 działa na produkcji do 0.6.9.
+- **Nieskompresowane DEX-y w AAB: 39,6 MB** (2026-09-11, build 16). Podejrzenie:
+  `expo-dev-client` siedzi w `dependencies`, nie `devDependencies` (dodany `4a8d6cc`
+  2026-09-04 na potrzeby lokalnego dev buildu), więc kompiluje się także do wydania
+  produkcyjnego. Do sprawdzenia w Eksploratorze pakietów aplikacji przez porównanie rozmiaru
+  pobierania z wersją 0.2.1 z marca (sprzed dev clienta). Jeśli potwierdzone — wykluczyć
+  z buildów release. Nie blokuje bety.
+  **Zamknięte 2026-11-02 (0.6.5):** potwierdzone i naprawione. Przeniesienie do `devDependencies` nie
+  pomaga (autolinking SDK 54 skanuje też devDependencies); hook `scripts/eas-exclude-dev-client.js`
+  wyklucza 7 paczek dev clienta z autolinkingu w profilu production. AAB 0.6.4 → 0.6.5: 79,2 → 62,1 MB,
+  DEX 37,8 → 19,7 MB (4 → 3 pliki), natywne arm64 23,0 → 18,3 MB; wypadły ML Kit (`libbarhopper_v3.so`
+  + 3 modele `.tflite`), Jetpack Compose, Apollo. Rozmiar pobierania w Sklepie Play (telefon autora, 0.6.5): **15 MB**; porównania z 0.6.4 nie mierzono.
 - **„Spróbuj ponownie” po `initError` gubi połączenie** (2026-10-11). `providers/AppProvider.tsx:105`
   woła `initDatabase()` przy każdym `reinitNonce` (retry z `:202–207`), a poprzedni uchwyt jest
   zamykany tylko przy `DatabaseMigrationError` (`database/database.ts:363–366`). Drugie
@@ -148,10 +215,7 @@
 - Pomysł, nie teraz (2026-10-11): jedna ponowna próba po przejściowym błędzie natywnym expo-sqlite
   (`InvalidSharedObjectIdException`) dla odczytów i autosave. Wraca, jeśli FORTIVO-8 się powtórzy.
   **Zrealizowane dla transakcji 2026-11-28 (0.6.9)**, a więc także dla autosave'u. Odczyty i pojedyncze `runAsync`
-  zostają bez ponownej próby (pozycja FORTIVO-8 wyżej).
-- Screenshoty w README (`assets/screenshots/`) z 2026-05-24 — ekrany od tego czasu zmienione
-  (30 commitów); nazwy `current-workout.tsx.png` i `active-workout.tsx.png` są zamienione
-  względem ekranów (podpisy w README są poprawne). (nowe 2026-10-17)
+  zostają bez ponownej próby (pozycja FORTIVO-8 w otwartych).
 - **Szybkie zamknięcie z listy aplikacji gubi wpisaną wartość** (2026-10-22, po
   hotfixie 0.6.3). 0.6.3 zapisuje wartość przy przejściu w tło (blur + natychmiastowy
   zapis w tle), ale swipe z listy ostatnich aplikacji w ułamku sekundy po wyjściu
@@ -164,60 +228,3 @@
   **Zamknięte 2026-11-22:** listener woła `flushPendingEdits()` przed `forceBlur()`; zapis SQLite
   nadal asynchroniczny (wąskie okno zostaje). Test: `__tests__/app/active-workout.test.tsx`.
   Szczegóły: `DECISIONS.md`, wpis 2026-11-22.
-- **„Cofnij" dla „Zastosuj do kolejnych serii"** (2026-11-15, 0.6.7). Kopiowanie działa bez
-  cofania (decyzja w `DECISIONS.md`). Wymaga: opcjonalnej akcji w `toastStore` (`showToast(message, type, action?)`)
-  i przycisku w `components/Toast.tsx`, dłuższego czasu ekspozycji przy akcji, nonce'a (ten sam
-  komunikat dwa razy z rzędu dziś nie restartuje toastu), cofania tylko pól dotkniętych serii —
-  nie całego snapshotu `exercises`, bo nadpisałby edycje zrobione po kopiowaniu. Toast leży na
-  przycisku „Zakończ trening".
-- **Zalecenia Play Console dla 0.6.9** (2026-11-29).
-  1. **Edge-to-edge:** SDK 54 wymusza je na Androidzie 16. Sprawdzone w codziennym użyciu
-     (Android 16) i na emulatorze z nawigacją 3-przyciskową. Bez działań.
-  2. **Wycofane API (`setStatusBarColor` / `setNavigationBarColor`):** źródłem jest `StatusBarModule`
-     z RN i `com.google.android.material`, nie nasz kod. U nas jest tylko martwy prop `backgroundColor`
-     w `<StatusBar>` (`app/_layout.tsx:217`). Usunąć przy najbliższej zmianie tego pliku.
-     Ostrzeżenie Play przez to nie zniknie.
-  3. **R8 (optymalizacja, zoptymalizowane zmniejszanie zasobów, AGP 9):** razem z aktualizacją SDK Expo,
-     w osobnym wydaniu z pełnym smoke'iem. Decyzja z pozycji R8 (2026-11-04: `-optimize`
-     niepotrzebne) bez zmian.
-
-## Nieużywane zależności (kandydaci do usunięcia lub zagospodarowania)
-
-> **Zamknięte 2026-06-10** (`d1f2de1`) — obie usunięte z `package.json`; wpis niżej nieaktualny,
-> odnotowane 2026-10-17.
-
-Stan na v0.6 (zweryfikowane grepem — zero importów w kodzie):
-
-- **`react-hook-form`** — w `package.json`, ale nigdzie nie importowane. Formularze
-  (create/edit workout, create-exercise, weight, measurements) działają na własnym
-  state + walidacji inline. **Decyzja (czerwiec 2026):** zostawić na razie; w
-  trakcie bety przy refaktorze formularzy rozważyć, czy `react-hook-form` upraszcza
-  walidację/dirty-tracking — jeśli nie, usunąć z deps.
-- **`date-fns`** — w `package.json`, ale nigdzie nie importowane. Formatowanie dat
-  robi `utils/date.ts` na `Intl`/`toLocale*` (locale `pl-PL`). **Decyzja:** jak
-  wyżej — albo znaleźć zastosowanie przy refaktorze dat, albo usunąć.
-
-> Obie to martwe deps na dziś (waga w bundlu, szum w `package.json`). Świadomie
-> trzymane do okna refaktoru, żeby najpierw sprawdzić, czy się przydadzą, zanim
-> się je wyrzuci.
-
-## Zaparkowane z handoffu v0.6 (po becie, NIE teraz)
-
-- PR detection rewrite (per rep-range, jeden PR/sesja, heaviest-single; E1RM → premium).
-- Measurement-type UI logic (hide/show weight/RPE/tempo per typ ćwiczenia).
-- Multi-measurement rendering + wykresy.
-- Backfill `workout_name` w starych `exercise_progress` (zostawione null by design).
-- Edycja `measurementType` ćwiczenia z historią → dziwny render (warn/disable).
-- Zmiana nazwy ćwiczenia w trakcie aktywnego treningu nie dociera do sesji
-  (2026-10-22, smoke 0.6.3). `activeWorkoutStore` trzyma kopię ćwiczenia z chwili
-  dodania; finisz zapisuje snapshot ze starą nazwą, kolejna sesja ma już nową. Dane
-  serii i powiązanie z ćwiczeniem poprawne — różni się tylko etykieta w jednym wpisie
-  historii. Niski priorytet; rozważyć przy pracy nad edycją ćwiczeń z historią
-  (pozycja wyżej).
-- `exerciseStore` — read errors przez `error.message` (EN) zamiast `userMessage` (PL);
-  niespójność z `useAsyncLoader`, do ujednolicenia.
-
-## Zamknięte
-
-- **D1–D7, D15** — zamknięte 2026-08-11 w M1.15 (`9fae822`). Szczegóły w
-  `docs/private/fable-review/audyt-techniczny.md`.
