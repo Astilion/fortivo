@@ -67,13 +67,13 @@ Kryteria zaliczenia:
 ### 🔜 M1.17 — dług techniczny i testy
 
 Rzeczy, które nie zmieniają zachowania aplikacji, a zabezpieczają każdą kolejną migrację
-i refactor. Pierwsza w kolejce: CI. Pozycje długu: `BACKLOG.md`.
+i refactor. CI zrobione 2026-12-03. Pozycje długu: `BACKLOG.md`.
 
 - siatka testowa na prawdziwym SQLite in-memory (adapter na `better-sqlite3`) zamiast
   mocków — testy runnera migracji (fresh install, idempotencja, atomowość kroku,
   upgrade z danymi), rdzeń `workoutService` (smart prefill, niemutowalność historii,
   autosave), regresje atomowości finiszu i zapisu planu
-- CI: lint + typecheck + testy na każdy push
+- ✅ CI: lint + typecheck + testy na każdy PR i push na `main` (zrobione 2026-12-03)
 - stabilne ID w `saveWorkoutExercises` (UPSERT + diff-prune zamiast DELETE + reinsert)
   — zdejmuje guard blokujący edycję aktywnego treningu i jest **warunkiem wstępnym
   Fazy 3**: bez tożsamości wierszy sync nie istnieje

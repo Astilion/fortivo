@@ -21,6 +21,10 @@
 
 - Reszta **D6** — pełne przejście loaderów na `useAsyncLoader`.
 - Reszta **D14** — drobne.
+- **CI nie blokuje merge'a** (2026-12-03). Brak reguły ochrony `main` wymagającej zielonego checku `ci`
+  — czerwone CI na PR-ze jest tylko ostrzeżeniem i merge da się kliknąć. Ustawienie: Settings → Rules.
+  Włączyć po dodaniu do `CLAUDE.md` zasady „wszystko przez PR”, inaczej push z `/koniec` na `main`
+  zostanie odrzucony.
 - `jest-expo` wciąż w `dependencies`.
 - Import/restore danych — domyka pętlę bezpieczeństwa; zaplanowane w v0.7 razem z automatyczną kopią
   na Google Drive użytkownika (`DECISIONS.md`, 2026-12-02).
