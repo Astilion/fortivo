@@ -26,5 +26,6 @@ jobs:
       - name: Antywzorce z DECISIONS
         run: |
           if grep -rnF "toISOString().split" app/ services/; then echo "Zakazane: toISOString().split (DECISIONS 2026-06-15)"; exit 1; fi
+          if grep -rnF "toISOString().slice" app/ services/ utils/; then echo "Zakazane: toISOString().slice (DECISIONS 2026-06-15)"; exit 1; fi
           if grep -rnF "withTransactionAsync" services/ hooks/ app/; then echo "Zakazane: withTransactionAsync poza migracjami (DECISIONS 2026-08-08)"; exit 1; fi
           if grep -rnF "INSERT OR REPLACE" services/ database/ hooks/ app/; then echo "Zakazane: INSERT OR REPLACE (DECISIONS 2026-05-24)"; exit 1; fi
