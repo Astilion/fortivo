@@ -32,10 +32,10 @@ Bez folderu `/src` — pliki na root level:
 - `store/` — Zustand stores
 - `hooks/` — custom hooks
 - `types/` — TypeScript types (training.ts = główny plik typów)
-- `constants/` — Colors.ts, Styles.ts, User.ts (LOCAL_USER_ID), Training.ts, bodyParts.ts, PresetWorkouts.ts, PresetWeeklyPlans.ts, activeWorkout.ts
-- `utils/` — date.ts, logger.ts, numbers.ts, search.ts, confirm.ts, errors.ts, days.ts, onboarding.ts, validation.ts, validatePresets.ts, capitalize.ts, crashReporting.ts, exportFile.ts
+- `constants/` — Colors.ts, Styles.ts, User.ts (LOCAL_USER_ID), Training.ts, bodyParts.ts, PresetWorkouts.ts, PresetWeeklyPlans.ts, activeWorkout.ts, Links.ts (`PRIVACY_POLICY_URL`, `PRIVACY_POLICY_VERSION`)
+- `utils/` — date.ts, logger.ts, numbers.ts, search.ts, confirm.ts, errors.ts, days.ts, onboarding.ts, validation.ts, validatePresets.ts, capitalize.ts, crashReporting.ts, exportFile.ts, plural.ts (`polishPlural`), activeWorkoutSets.ts
 - `database/` — database.ts (init + migracje), writeLock.ts (`runInTransaction`), connection.ts (proxy `db`, `setConnection`, `reconnect`)
-- `__tests__/` — jest (utils/, services/, hooks/)
+- `__tests__/` — jest, struktura jak w repo (app/, components/, database/, hooks/, providers/, services/, store/, utils/)
 
 ## Konwencje kodu
 
@@ -192,7 +192,7 @@ Konwencja store'ów: akcje read-only niekrytyczne logują i zwracają wartość 
 - Feature branch per task, merge `--no-ff`, delete after merge (local + remote)
 - Kolejność: branch → kod → smoke (`npx tsc --noEmit`, `npm run lint`, `npm test`, urządzenie) → commit → merge `--no-ff` → `branch -d` (local + remote) → push. **Wyjątek przy buildach:** commit musi wyprzedzić build, bo EAS czyta z gita.
 - Periodyczny `git fetch --prune` na stale remoty
-- `CLAUDE.md` i `docs/` są **śledzone** — z wyjątkiem `docs/private/` i `docs/scratch/`, które zostają poza repo
+- `CLAUDE.md` i `docs/` są **śledzone** — z wyjątkiem `docs/private/` (osobne prywatne repo)
 - Commit messages **po angielsku**
 
 **Commit message rules:**
@@ -209,9 +209,9 @@ Konwencja store'ów: akcje read-only niekrytyczne logują i zwracają wartość 
 - Profil czyta wersję przez `Constants.expoConfig?.version`.
 - Przed buildem: `eas build:version:get --platform android` żeby zweryfikować remote versionCode.
 - Każdy profil w `eas.json` ma przypięty `environment`.
-- **Wysyłka do Play:** `eas build --profile production --platform android --auto-submit` → track `alpha` jako `draft`. Klucz konta usługi jest w EAS credentials, nie w repo (wpisy w `.gitignore` to tylko zabezpieczenie); konto nie ma uprawnień do produkcji. Uzasadnienie: `docs/DECISIONS.md`.
+- **Wysyłka do Play:** `eas build --profile production --platform android --auto-submit` → track `internal` (test wewnętrzny) jako `draft`. Klucz konta usługi jest w EAS credentials, nie w repo (wpisy w `.gitignore` to tylko zabezpieczenie); konto nie ma uprawnień do produkcji. Uzasadnienie: `docs/DECISIONS.md`.
 - Sam `eas submit` bez `--id` pyta o build; **nie** używaj `--latest` po buildzie preview/development — wyśle zły build.
-- **Kolejność wydania:** wersja robocza → test wewnętrzny (Dodaj z biblioteki, ten sam versionCode) → kontrola release → merge → Alpha: Edytuj wersję → Zapisz i opublikuj → Przegląd publikowanych zmian. Kontrola release nie przez uniwersalny APK ani dev client. Uzasadnienie: `docs/DECISIONS.md`.
+- **Kolejność wydania (bez Alpha):** wersja robocza na teście wewnętrznym → Zapisz i opublikuj → smoke na tym buildzie (kontrola release — nie przez uniwersalny APK ani dev client) → merge → Produkcja: Dodaj z biblioteki (ten sam versionCode) → wdrożenie **20%** przy zmianach buildu/runtime'u (R8, aktualizacja SDK), **100%** przy małych poprawkach. Uzasadnienie: `docs/DECISIONS.md`.
 - **Smoke: dev build z EAS na emulatorze, nigdy Expo Go** (natywny Sentry, SQLite). Lokalny `expo run:android` pada na Windows (limit 260 znaków ścieżki); dev client ma ten sam pakiet co wersja z Play, więc nie instaluj go na telefonie z prawdziwymi danymi. Dev client ma `__DEV__ = true` — Sentry sprawdza dopiero kontrola release na teście wewnętrznym. Po edycji serwisów pełny reload Metro (`r`), nie Fast Refresh. Urządzenia: Huawei P30 Pro, POCO F8 Pro.
 
 ## Komendy
@@ -233,8 +233,8 @@ Po większych zmianach uruchom lint + typecheck + testy przed commitem.
 - `docs/BACKLOG.md` — znany dług i rzeczy świadomie odłożone.
 - `docs/DECISIONS.md` — append-only dziennik decyzji z uzasadnieniem; „dlaczego" trafia tutaj, nie do `CLAUDE.md`.
 
-`docs/private/` — plany komercyjne, sprawy umowne, robocze notatki przed publikacją; poza repo.
-`docs/scratch/` — jednorazowe plany, handoffy, notatki wygasające po tygodniu; niewersjonowane.
+`docs/private/` — plany komercyjne, sprawy umowne, robocze notatki przed publikacją; osobne prywatne repo.
+`docs/private/archiwum/` — zamknięte handoffy, plany jednorazowe, stare notatki robocze.
 
 ## Antipatterns to watch
 
