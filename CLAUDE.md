@@ -220,6 +220,7 @@ Konwencja store'ów: akcje read-only niekrytyczne logują i zwracają wartość 
 - Lint: `npm run lint` (ESLint 9, flat config + Prettier)
 - Typecheck: `npx tsc --noEmit`
 - Tests: `npm test` (jest)
+- Nowe testy i testy regresyjne: skill `/test` (`.claude/skills/test/SKILL.md`) — wzorce, kolejność czerwony → zielony
 - Build (preview): `eas build --profile preview --platform android`
 - Build (production): `eas build --profile production --platform android`
 - Build + wysyłka do Play: `eas build --profile production --platform android --auto-submit`

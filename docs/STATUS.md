@@ -1,21 +1,22 @@
-# Status — 2026-12-02
+# Status — 2026-12-03
 
-**Wersja:** 0.6.9 (produkcja) · **Migracja bazy:** v10 · **main:** 023fbf3
+**Wersja:** 0.6.9 (produkcja) · **Migracja bazy:** v10 · **main:** b98d589
 
 ## Zrobione ostatnio
 
+- Skill `/test` w repo (`.claude/skills/test/SKILL.md`) + `__tests__/database/connection.test.ts`:
+  `isDeadConnectionError` na dosłownych błędach FORTIVO-8; mutacja wzorca złapana (99/99 testów).
+- Porządki w dokumentacji wg `docs/private/audyt-docs-2026-12.md` (zmergowane); decyzje 2026-12-02: wydanie bez Alpha,
+  analityka v0.7 opt-in, kopia zapasowa v0.7 na Dysku Google użytkownika, Wrapped w 2027.
 - **0.6.9** — martwe połączenie SQLite (FORTIVO-8): proxy `db` z `database/connection.ts`,
   `reconnect()` i jedna ponowna próba całej transakcji w `runInTransaction` (DECISIONS 2026-11-28).
   Bez ochrony zostają odczyty i pojedyncze `runAsync` (BACKLOG, FORTIVO-8).
 - **0.6.8** — przejście w tło zatwierdza niezatwierdzone wpisy aktywnego treningu synchronicznie
   (`flushPendingEdits()` przed `forceBlur()`, DECISIONS 2026-11-22).
-- Porządki w dokumentacji wg `docs/private/audyt-docs-2026-12.md`; decyzje 2026-12-02: wydanie bez Alpha,
-  analityka v0.7 opt-in, kopia zapasowa v0.7 na Dysku Google użytkownika, Wrapped w 2027.
-- 0.6.5 (2026-11-04) — pierwsze publiczne wydanie w Sklepie Play (UE + EOG).
 
 ## W toku
 
-- Gałąź `docs/cleanup-2026-12` (porządki dokumentacji) — czeka na merge.
+—
 
 ## Czeka na zewnątrz
 
