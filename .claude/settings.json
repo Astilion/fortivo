@@ -7,16 +7,18 @@
       "Bash(npx eas *)",
       "Bash(npx eas-cli *)",
       "Bash(git push origin main*)",
+      "Bash(git push * main*)",
       "Bash(git push -f *)",
-      "Bash(git push --force *)",
+      "Bash(git push --force*)",
       "PowerShell(eas build *)",
       "PowerShell(eas submit *)",
       "PowerShell(eas update *)",
       "PowerShell(npx eas *)",
       "PowerShell(npx eas-cli *)",
       "PowerShell(git push origin main*)",
+      "PowerShell(git push * main*)",
       "PowerShell(git push -f *)",
-      "PowerShell(git push --force *)"
+      "PowerShell(git push --force*)"
     ]
   }
 }
