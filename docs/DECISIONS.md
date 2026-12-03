@@ -895,3 +895,118 @@ widzą wszystkie serwisy naraz, także odczyty. Znane ryzyko: `resetNative()` ni
 uchwyt wycieka. Jeśli połączenie umrze w środku transakcji z zapisem, wyciekły uchwyt może trzymać lock zapisu WAL.
 Wtedy ponowna próba dostanie `database is locked`, a taki błąd nie pasuje do wzorca. Nie ma więc pętli, a użytkownik
 widzi toast jak dotąd. Bez ochrony zostają odczyty i pojedyncze `runAsync` spoza `runInTransaction` (BACKLOG, FORTIVO-8).
+
+---
+
+## 2026-12-02 — Wrapped dopiero w 2027
+
+**Kontekst:** Roadmapa zakładała „Wrapped" (podsumowanie roku do udostępnienia) w sklepie do połowy listopada
+2026. Termin minął bez kodu — po przyznaniu produkcji (2026-11-01) czas poszedł na wydania 0.6.5–0.6.9.
+
+**Decyzja:** Edycja 2026 nie powstaje. Pierwszy Wrapped wychodzi w 2027; miesiąc wydania nie jest dziś ustalony.
+Funkcja pozostaje darmowa.
+
+**Odrzucone:** wydanie w grudniu 2026 w pośpiechu — kosztem testów (M1.17) i v0.7, przy bazie użytkowników
+liczonej od kilku tygodni.
+
+**Dlaczego:** Podsumowanie roku ma wartość tylko w oknie końca roku i tylko wtedy, gdy jest co podsumować.
+Spóźniona edycja na świeżej bazie nie da ani zasięgu, ani materiału, a zabierze czas pracy nad retencją.
+
+---
+
+## 2026-12-02 — Wydanie bez Alpha: test wewnętrzny → produkcja, wdrożenie 20% lub 100%
+
+**Kontekst:** Oba wpisy z 2026-09-26 (wysyłka przez `eas submit`, kontrola release na teście wewnętrznym)
+opisywały ścieżkę zamkniętych testów: wersja robocza na Alpha, potem testerzy. Od przyznania produkcji
+(2026-11-01) zamknięte testy są zakończone, a każde wydanie i tak szło: test wewnętrzny → ręczne dodanie do
+produkcji. Alpha była już tylko pustym krokiem.
+
+**Decyzja:** Ten wpis **doprecyzowuje oba wpisy z 2026-09-26**. `eas.json` wysyła build na tor `internal`
+jako `draft`. Kolejność: build z `--auto-submit` → wersja robocza na teście wewnętrznym → smoke na tym samym
+buildzie → produkcja przez „Dodaj z biblioteki" (ten sam versionCode). Wdrożenie stopniowe **20%** przy
+zmianach buildu lub runtime'u (R8, aktualizacja SDK Expo), **100%** przy małych poprawkach. Konto usługi
+nadal nie ma uprawnień do produkcji.
+
+**Odrzucone:** dalsze wysyłanie na Alpha (krok bez testerów); wysyłka wprost na produkcję (wymaga uprawnień
+produkcyjnych konta usługi — sprzeczne z 2026-09-26); wdrożenie stopniowe dla każdego wydania (spowalnia
+poprawki bez zysku przy obecnej skali).
+
+**Dlaczego:** Test wewnętrzny sprawdza dokładnie ten plik, który trafia na produkcję — ta część 2026-09-26
+zostaje bez zmian. Wdrożenie 20% ogranicza zasięg zmian, które mogą zepsuć się dopiero na cudzych
+urządzeniach (R8 częściej psuje biblioteki z refleksją, aktualizacja SDK podmienia natywne moduły),
+i daje czas na sygnał z Sentry przed resztą użytkowników.
+
+---
+
+## 2026-12-02 — Analityka produktowa w v0.7 na zasadzie opt-in
+
+**Kontekst:** v0.7 wprowadza anonimową analitykę produktową. Robocza roadmapa zakładała opt-out w profilu,
+publiczna zostawiała model zgody do rozstrzygnięcia.
+
+**Decyzja:** Analityka działa na tej samej zasadzie co raporty błędów (2026-08-31): domyślnie wyłączona,
+zgoda zbierana jawnie, brak odpowiedzi = brak zgody. Polityka prywatności i formularz Data Safety
+aktualizowane przed wydaniem. Granica bez zmian: dane treningowe nie są telemetrią.
+
+**Odrzucone:** opt-out w profilu.
+
+**Dlaczego:** Analityka, tak jak raporty błędów, zapisuje identyfikator i odczytuje parametry urządzenia,
+a nie jest niezbędna do działania aplikacji — argument, który 2026-08-31 przesądził o opt-in, działa tu
+tak samo. Dwa różne modele zgody w jednej aplikacji byłyby niespójne dla użytkownika i dla deklaracji
+w Data Safety.
+
+---
+
+## 2026-12-02 — Kopia zapasowa w v0.7 na Dysku Google użytkownika, bez własnego serwera
+
+**Kontekst:** Eksport JSON nie jest backupem (2026-06-10). Wpis 2026-09-26 planował ratunek danych przez
+import JSON (v0.7) i automatyczną kopię przez SAF do folderu użytkownika (v0.8), a roadmapa — konto i kopię
+w chmurze jako pierwszy etap Fazy 3. Utrata telefonu oznacza dziś utratę danych; Android Auto Backup
+(2026-07-22) przywraca dane wyłącznie przy instalacji i bez kontroli użytkownika.
+
+**Decyzja:** Ten wpis **doprecyzowuje 2026-09-26** (ratunek danych) i 2026-06-10. W v0.7 aplikacja robi
+automatyczną kopię zapasową na Dysk Google użytkownika — z niewrażliwym zakresem Dysku (`drive.file` albo
+`drive.appdata` — wybór w planie v0.7) i bez naszego serwera. Przywracanie przez import JSON: z kopii na Dysku albo
+z pliku wskazanego ręcznie. Kopia zastępuje auto-backup SAF z v0.8. Konto użytkownika i własna chmura
+powstają dopiero razem z panelem trenera. Polityka prywatności i formularz Data Safety zmieniają się przed
+wydaniem; Sentry przestaje być jedynym kanałem wychodzącym, więc `CLAUDE.md` zmienia się razem z wdrożeniem.
+
+**Odrzucone:** SAF jako główna droga kopii — wymaga od użytkownika samodzielnej konfiguracji, bez pewności,
+że folder w ogóle trafia do chmury. Konto i kopia w naszej chmurze
+przed panelem — backend, utrzymanie i rola administratora danych o zdrowiu (art. 9 RODO) dla funkcji,
+którą Dysk użytkownika daje bez tego.
+
+**Dlaczego:** Największe ryzyko produktu to utrata danych razem z telefonem. Dysk użytkownika usuwa je bez
+budowania backendu i bez przejmowania jego danych — kopia leży w jego chmurze, nie w naszej. Import JSON
+jest jedną ścieżką przywracania dla obu źródeł, a ta sama koperta (`schemaVersion`) waliduje plik niezależnie
+od tego, skąd pochodzi.
+
+---
+
+## 2026-12-02 — Indeks wpisów zastąpionych i doprecyzowanych
+
+**Kontekst:** Dziennik jest append-only, więc zmieniona decyzja żyje w dwóch miejscach: w starym wpisie
+i w nowym, który go doprecyzowuje. Czytelnik starego wpisu nie widzi, że jest nieaktualny.
+
+**Decyzja:** Indeks poniżej (stan na 2026-12-02). Kolejne zmiany dopisuje się nowym wpisem-indeksem albo
+w treści nowego wpisu („doprecyzowuje …"), nigdy edycją starych.
+
+| Wpis pierwotny | Zastąpiony / doprecyzowany przez | Co się zmieniło |
+|---|---|---|
+| 2026-05-26 Active workout (sesja > 12 h czyszczona cicho) | 2026-09-24 | Sesja z odhaczonymi seriami trafia do historii, czas trwania `-1` |
+| 2026-05-26 Active workout (debounce 500 ms) | 2026-10-22 → 2026-11-22 | W tle zapis natychmiastowy; wpisy zatwierdzane synchronicznie (`flushPendingEdits()`) |
+| 2026-06-10 Eksport JSON bez importu | 2026-12-02 (kopia zapasowa) | Import JSON w v0.7 jako przywracanie z Dysku albo pliku |
+| 2026-06-29 Guardraile Sentry | 2026-08-31 (korekta), 2026-09-04 | Filtr nawigacji nie istniał; `beforeSendTransaction`, `__DEV__`, `stripVpnFlag`; limit to dziś `MAX_ERRORS_PER_SESSION` |
+| 2026-08-08 `runInTransaction` | 2026-11-28 | Proxy `db`, reconnect i jedna ponowna próba transakcji |
+| 2026-08-11 `Sentry.init` warunkowy (flaga opt-out) | 2026-08-31 (opt-in) | Mechanizm bez zmian, domyślna wartość `false` |
+| 2026-08-11 AsyncStorage dla `crashReportingEnabled` | 2026-08-31 (opt-in) | Doszedł klucz `crashReportingConsentMeta` |
+| 2026-08-31 `blockedPermissions` STORAGE | 2026-09-02 | Doszły `SYSTEM_ALERT_WINDOW`, `VIBRATE`; weryfikacja na wygenerowanym manifeście |
+| 2026-09-26 Wysyłka przez `eas submit` (Alpha) | 2026-12-02 (wydanie bez Alpha) | Tor `internal`, potem produkcja 20% / 100% |
+| 2026-09-26 Kontrola release przez test wewnętrzny | 2026-12-02 (wydanie bez Alpha) | Kontrola bez zmian; po niej produkcja zamiast Alpha |
+| 2026-09-26 Ekran recovery bez kopii bazy (SAF w v0.8) | 2026-12-02 (kopia zapasowa) | Kopia na Dysku Google w v0.7 zamiast SAF w v0.8 |
+| 2026-10-22 Autosave w tle | 2026-11-22 | `flushPendingEdits()` przed `forceBlur()` |
+
+**Odrzucone:** dopisywanie „zastąpione przez …" w starych wpisach — narusza zasadę append-only i ukrywa,
+kiedy decyzja się zmieniła.
+
+**Dlaczego:** Reguły w `CLAUDE.md` odsyłają tu po uzasadnienie. Bez indeksu odesłanie może trafić na wpis,
+który opisuje stan sprzed kilku miesięcy.
