@@ -1,0 +1,30 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx tsc --noEmit
+      - run: npm run lint
+      - run: npm test -- --ci
+      - name: Antywzorce z DECISIONS
+        run: |
+          if grep -rnF "toISOString().split" app/ services/; then echo "Zakazane: toISOString().split (DECISIONS 2026-06-15)"; exit 1; fi
+          if grep -rnF "withTransactionAsync" services/ hooks/ app/; then echo "Zakazane: withTransactionAsync poza migracjami (DECISIONS 2026-08-08)"; exit 1; fi
+          if grep -rnF "INSERT OR REPLACE" services/ database/ hooks/ app/; then echo "Zakazane: INSERT OR REPLACE (DECISIONS 2026-05-24)"; exit 1; fi

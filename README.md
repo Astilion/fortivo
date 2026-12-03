@@ -2,7 +2,7 @@
 
 Offline-first workout tracker for Android, built with React Native and Expo.
 
-<a href="https://play.google.com/store/apps/details?id=com.astilion.fortivo"><img alt="Get it on Google Play" src="https://play.google.com/intl/en_us/badges/static/images/badges/en_badge_web_generic.png" height="80"></a>
+<a href="https://play.google.com/store/apps/details?id=com.astilion.fortivo"><img alt="Get it on Google Play" src="https://play.google.com/intl/en_us/badges/static/images/badges/en_badge_web_generic.png" height="80"></a> <a href="https://github.com/Astilion/fortivo/actions/workflows/ci.yml"><img alt="CI status" src="https://github.com/Astilion/fortivo/actions/workflows/ci.yml/badge.svg?branch=main"></a>
 
 ## Description
 
