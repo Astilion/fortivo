@@ -20,6 +20,7 @@ Fortivo to fitness tracking app (React Native + Expo). Portfolio piece + potencj
 - Jest + jest-expo + @testing-library/react-native
 - **npm** (`packageManager` przypięty w package.json; pnpm lockfile usunięty — dwa lockfile'e psuły EAS)
 - EAS Build (Android; iOS odłożone do dostępu do Maca)
+- GitHub Actions CI (`.github/workflows/ci.yml`): na każdy PR i push na `main` — `npm ci`, tsc, lint, `jest --ci`, grepy antywzorców
 
 ## Struktura projektu
 
@@ -192,6 +193,7 @@ Konwencja store'ów: akcje read-only niekrytyczne logują i zwracają wartość 
 - Feature branch per task, merge `--no-ff`, delete after merge (local + remote)
 - Kolejność: branch → kod → smoke (`npx tsc --noEmit`, `npm run lint`, `npm test`, urządzenie) → commit → merge `--no-ff` → `branch -d` (local + remote) → push. **Wyjątek przy buildach:** commit musi wyprzedzić build, bo EAS czyta z gita.
 - Periodyczny `git fetch --prune` na stale remoty
+- Nigdy force push na `main`. Przed reset albo force push gałęzi z PR-em sprawdź stan PR: `gh pr view <nr> --json state`
 - `CLAUDE.md` i `docs/` są **śledzone** — z wyjątkiem `docs/private/` (osobne prywatne repo)
 - Commit messages **po angielsku**
 
@@ -247,3 +249,5 @@ Po większych zmianach uruchom lint + typecheck + testy przed commitem.
 - `grep -rn "toISOString().slice" app/ services/ utils/` # to samo, wariant ze `slice`
 - `grep -rn "console\." app/ services/ store/ hooks/ components/` # łapie też ESLint
 - Zapis bez `await` / bez `catch` w handlerach ekranów
+
+`toISOString().split`/`.slice`, `withTransactionAsync` i `INSERT OR REPLACE` blokuje CI (krok „Antywzorce z DECISIONS”). Nowy twardy antywzorzec dopisuj w obu miejscach.
