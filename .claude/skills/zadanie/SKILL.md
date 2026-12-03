@@ -95,7 +95,8 @@ w opisie dokładny output błędu i co próbowałeś.
     między alternatywami. Wcześniejszych wpisów nie ruszasz.
   - `docs/BACKLOG.md` — nowy dług odkryty po drodze; spłacony oznacz zamknięciem z datą.
 - Bez `/koniec`-owego czekania na akceptację diffu — akceptacją jest review PR-a.
-- **Nie ruszasz:** `CLAUDE.md`, `docs/private/` (w tym ROADMAP), `docs/ROADMAP.md`.
+- **Nie ruszasz:** `CLAUDE.md`, `docs/ROADMAP.md`, `docs/private/` (w tym ROADMAP)
+  — poza krokami z `docs/private/AUTOPILOT.md` (krok 8).
   Zmiany, które by tam pasowały, idą jako propozycje do opisu PR.
 
 ## 7. Push i PR
