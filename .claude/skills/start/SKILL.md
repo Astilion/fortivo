@@ -24,7 +24,10 @@ Następnie w **maksymalnie 12 liniach**:
 
 - `PRAGMA user_version` w `database/database.ts` vs numer migracji w `STATUS.md`
 - `version` w `app.json` i `package.json` — czy zsynchronizowane ze sobą i ze `STATUS.md`
-- czy `STATUS.md` wskazuje commit, który faktycznie jest na `main`
+- commit ze `STATUS.md` vs `main` — STATUS zapisywany w PR zawsze wskazuje bazę gałęzi, nie
+  merge commit, więc różnica SHA sama w sobie to nie rozjazd. Rozjazd tylko gdy
+  `git merge-base --is-ancestor <sha> main` zwraca błąd (SHA nie jest przodkiem `main`) albo
+  `git rev-list --merges --count <sha>..main` daje więcej niż 1 (po nim weszło >1 merge PR)
 - ścieżki wymienione w `CLAUDE.md` — czy istnieją, z dokładną wielkością liter
   (weryfikuj przez `git ls-files`, nie przez istnienie pliku — Windows jest
   case-insensitive i ukryje martwy link, który wyjdzie dopiero na GitHubie)

@@ -36,7 +36,7 @@ Bez folderu `/src` — pliki na root level:
 - `constants/` — Colors.ts, Styles.ts, User.ts (LOCAL_USER_ID), Training.ts, bodyParts.ts, PresetWorkouts.ts, PresetWeeklyPlans.ts, activeWorkout.ts, Links.ts (`PRIVACY_POLICY_URL`, `PRIVACY_POLICY_VERSION`)
 - `utils/` — date.ts, logger.ts, numbers.ts, search.ts, confirm.ts, errors.ts, days.ts, onboarding.ts, validation.ts, validatePresets.ts, capitalize.ts, crashReporting.ts, exportFile.ts, plural.ts (`polishPlural`), activeWorkoutSets.ts
 - `database/` — database.ts (init + migracje), writeLock.ts (`runInTransaction`), connection.ts (proxy `db`, `setConnection`, `reconnect`)
-- `__tests__/` — jest, struktura jak w repo (app/, components/, database/, hooks/, providers/, services/, store/, utils/)
+- `__tests__/` — jest, struktura jak w repo (app/, components/, database/, hooks/, providers/, services/, store/, utils/) + `helpers/testDb.ts` (`createTestDb()` — prawdziwy SQLite in-memory przez better-sqlite3, dla testów serwisów)
 
 ## Konwencje kodu
 
