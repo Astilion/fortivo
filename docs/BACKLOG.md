@@ -21,10 +21,6 @@
 
 - Reszta **D6** — pełne przejście loaderów na `useAsyncLoader`.
 - Reszta **D14** — drobne.
-- **CI nie blokuje merge'a** (2026-12-03). Brak reguły ochrony `main` wymagającej zielonego checku `ci`
-  — czerwone CI na PR-ze jest tylko ostrzeżeniem i merge da się kliknąć. Ustawienie: Settings → Rules.
-  Włączyć po dodaniu do `CLAUDE.md` zasady „wszystko przez PR”, inaczej push z `/koniec` na `main`
-  zostanie odrzucony.
 - `jest-expo` wciąż w `dependencies`.
 - Import/restore danych — domyka pętlę bezpieczeństwa; zaplanowane w v0.7 razem z automatyczną kopią
   na Google Drive użytkownika (`DECISIONS.md`, 2026-12-02).
@@ -232,3 +228,9 @@ Już śledzone wyżej/niżej: N+1 (D11), PR detection, multi-measurement.
   **Zamknięte 2026-11-22:** listener woła `flushPendingEdits()` przed `forceBlur()`; zapis SQLite
   nadal asynchroniczny (wąskie okno zostaje). Test: `__tests__/app/active-workout.test.tsx`.
   Szczegóły: `DECISIONS.md`, wpis 2026-11-22.
+- **CI nie blokuje merge'a** (2026-12-03). Brak reguły ochrony `main` wymagającej zielonego checku `ci`
+  — czerwone CI na PR-ze jest tylko ostrzeżeniem i merge da się kliknąć. Ustawienie: Settings → Rules.
+  Włączyć po dodaniu do `CLAUDE.md` zasady „wszystko przez PR”, inaczej push z `/koniec` na `main`
+  zostanie odrzucony.
+  **Zamknięte 2026-12-03:** ruleset „Ochrona main” wymaga PR-a i zielonego checku `ci`, bez wyjątków
+  (`DECISIONS.md`, 2026-12-03).
