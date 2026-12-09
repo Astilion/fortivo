@@ -1,9 +1,12 @@
 # Status — 2026-12-09
 
-**Wersja:** 0.6.9 (produkcja) · **Migracja bazy:** v10 · **main:** 5c0276b
+**Wersja:** 0.6.9 (produkcja) · **Migracja bazy:** v10 · **main:** 0ea27b2
 
 ## Zrobione ostatnio
 
+- **Skille po adapterze SQLite** (PR #11): `/test` — testy serwisów domyślnie na `createTestDb()`,
+  mock bazy tylko tam, gdzie test nie dotyka SQL; `/start` — SHA ze STATUS to rozjazd tylko, gdy
+  commitu nie ma w historii `main` albo po nim weszło więcej niż jedno scalenie PR.
 - **Testy na prawdziwym SQLite** (PR #10): adapter `__tests__/helpers/testDb.ts` (`better-sqlite3`
   in-memory), eksport `migrations`/`runMigrations`; `profileService.test.ts` przepisany z mocka na realny
   zapis i odczyt po migracjach (101/101 testów).
