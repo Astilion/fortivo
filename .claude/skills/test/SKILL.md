@@ -1,6 +1,6 @@
 ---
 name: test
-description: Pisze testy jednostkowe i regresyjne dla Fortivo zgodnie z konwencjami repo (jest + jest-expo + @testing-library/react-native, udawana baza zamiast SQLite). Używaj zawsze, gdy powstaje albo zmienia się test, gdy naprawiamy błąd (najpierw test, który go odtwarza — czerwony, potem poprawka — zielony), gdy zmiana dotyka zapisu danych, serwisów, store'ów, hooków lub ekranów, oraz gdy użytkownik pisze „/test”, „dopisz test”, „pokryj testem”, „test regresyjny” — także jeśli nie mówi wprost o jest.
+description: Pisze testy jednostkowe i regresyjne dla Fortivo zgodnie z konwencjami repo (jest + jest-expo + @testing-library/react-native, serwisy na SQLite in-memory przez createTestDb). Używaj zawsze, gdy powstaje albo zmienia się test, gdy naprawiamy błąd (najpierw test, który go odtwarza — czerwony, potem poprawka — zielony), gdy zmiana dotyka zapisu danych, serwisów, store'ów, hooków lub ekranów, oraz gdy użytkownik pisze „/test”, „dopisz test”, „pokryj testem”, „test regresyjny” — także jeśli nie mówi wprost o jest.
 ---
 
 # Testy w Fortivo
@@ -30,24 +30,39 @@ Bez mocków: wejście → wynik. Przykład: `__tests__/utils/date.test.ts`.
 Przy datach testuj granicę północy — `localDateString()`, nie UTC (DECISIONS 2026-06-15).
 
 ### 2. Serwis (`services/`)
-Udawana baza z `jest.fn` zamiast SQLite — wzór w `__tests__/services/workoutService.test.ts`:
+**Domyślnie prawdziwy SQLite in-memory** — `createTestDb()` z `__tests__/helpers/testDb.ts`
+(better-sqlite3), schemat z tych samych migracji co w aplikacji. Wzór w
+`__tests__/services/profileService.test.ts`:
 
 ```ts
-const mockDb = {
-  getFirstAsync: jest.fn<(...args: any[]) => Promise<any>>(),
-  getAllAsync: jest.fn<(...args: any[]) => Promise<any>>(),
-  runAsync: jest.fn<(...args: any[]) => Promise<any>>(),
-  withTransactionAsync: jest.fn(async (task: () => Promise<void>) => task()),
-};
-const service = new WorkoutService(mockDb as any);
+let t: TestDb;
+let service: ProfileService;
+
+beforeEach(async () => {
+  t = createTestDb();
+  await runMigrations(t.db);
+  service = new ProfileService(t.db);
+});
+
+afterEach(() => {
+  t.raw.close();
+});
 ```
 
-- SQL porównuj po znormalizowanych białych znakach (helper `sqlCalls()` w tym pliku).
-- Sprawdzaj to, co ma znaczenie dla danych: kolejność zapisów, UPSERT zamiast DELETE + INSERT,
-  zero zapisane jako `0` (`??`, nie `||`), błąd owinięty w `ServiceError` z polskim komunikatem.
-- **Granica tego wzorca:** udawana baza nie wykonuje SQL, więc nie sprawdzi constraintów, kaskad FK
-  ani migracji. Jeśli test tego wymaga — powiedz to użytkownikowi wprost, zamiast udawać pokrycie
-  (BACKLOG D9: testy na prawdziwym SQLite jeszcze nie istnieją).
+- Asercje na skutku w bazie: zapis przez serwis → odczyt przez serwis, a gdy liczy się kształt
+  wierszy (UPSERT zamiast drugiego wiersza, kaskada FK, `0` zamiast `NULL`) — wprost przez
+  `t.raw.prepare(...).all(...)`.
+- Sprawdzaj to, co ma znaczenie dla danych: UPSERT zamiast DELETE + INSERT, zero zapisane jako `0`
+  (`??`, nie `||`), constrainty i kaskady FK, błąd owinięty w `ServiceError` z polskim komunikatem.
+- Adapter odwzorowuje brak transakcji zagnieżdżonych z expo-sqlite (`BEGIN` w otwartej transakcji
+  rzuca), więc złe składanie `_...InTx` wyjdzie w teście.
+- Awarie wstrzykuj przez dane (np. naruszenie constraintu), nie przez mock metody serwisu.
+
+**Mock bazy (`jest.fn`) zostaje tylko tam, gdzie test nie dotyka SQL** — np. ścieżka błędu
+połączenia albo logika serwisu nad wynikiem zapytania, którego treść nie ma znaczenia. Wzór w
+`__tests__/services/workoutService.test.ts` (helper `sqlCalls()` porównuje SQL po znormalizowanych
+białych znakach). Nie asercjuj treści SQL zamiast skutku — to test-teatr, który przechodzi przy
+złym zapytaniu.
 
 ### 3. Warstwa bazy (`database/`)
 Fake'owe połączenia — wzór w `__tests__/database/writeLock.test.ts`. Błąd natywny z Sentry wklejaj
