@@ -1010,3 +1010,67 @@ kiedy decyzja się zmieniła.
 
 **Dlaczego:** Reguły w `CLAUDE.md` odsyłają tu po uzasadnienie. Bez indeksu odesłanie może trafić na wpis,
 który opisuje stan sprzed kilku miesięcy.
+
+---
+
+## 2026-12-03 — Ochrona `main` bez wyjątków; merge wyłącznie przez PR na GitHubie
+
+**Kontekst:** Claude Code pushuje gałęzie i otwiera PR-y z tożsamością właściciela repo. Czerwone CI
+na PR-ze było tylko ostrzeżeniem, a na `main` dało się pushować z pominięciem PR-a.
+
+**Decyzja:** Ruleset „Ochrona main” na domyślnej gałęzi: zmiana tylko przez PR, wymagany zielony check
+`ci` (gałąź aktualna względem `main`), dozwolony wyłącznie merge commit, zakaz force pusha i usunięcia
+gałęzi. Lista wyjątków jest pusta — dotyczy także właściciela. Merge robi człowiek na GitHubie
+(„Create a merge commit”, odpowiednik `--no-ff`); dokumentacja również idzie przez PR.
+
+**Odrzucone:**
+- Wyjątek dla właściciela repo — objąłby też agenta, bo działa z tożsamością właściciela.
+- Wyłącznie reguły deny w Claude Code — działają po stronie klienta i da się je obejść innym
+  wywołaniem powłoki (np. przez `cmd /c`).
+- Dalszy lokalny `merge --no-ff` + push na `main` — wymagałby wyjątku w ochronie.
+
+**Dlaczego:** To jedyna bramka po stronie serwera, niezależna od tego, co agent zrobi lokalnie.
+Koszt: każda zmiana, także sama dokumentacja, wymaga gałęzi i PR-a.
+
+---
+
+## 2026-12-03 — Zakazy i zgody Claude Code w wersji Bash i PowerShell
+
+**Kontekst:** Claude Code uruchamia w repo polecenia powłoki. Część z nich jest kosztowna albo
+nieodwracalna: `eas build` zużywa limit buildów planu EAS i podbija zdalny `versionCode`
+(`autoIncrement`), czego nie da się cofnąć.
+
+**Decyzja:** Śledzony `.claude/settings.json` blokuje (`deny`) `eas build/submit/update` (także przez
+`npx eas` / `npx eas-cli`), push na `main` i force push. Lokalny `.claude/settings.local.json` wymaga
+zgody (`ask`) na każdy `git push`. Każda reguła ma dwa warianty: `Bash(...)` i `PowerShell(...)`.
+
+**Odrzucone:**
+- Tylko reguły `Bash(...)` — na Windowsie Claude Code wykonuje polecenia przez PowerShell, więc same
+  reguły Bash niczego by nie blokowały.
+- Tylko ochrona po stronie GitHuba (wpis wyżej) — nie chroni przed lokalnym `eas build`.
+
+**Dlaczego:** Build z `--auto-submit` i tak trafia do Play jako wersja robocza (wpisy 2026-09-26
+i 2026-12-02), więc reguły nie chronią testerów, tylko zasoby: limit buildów i ciągłość `versionCode`.
+Reguły po stronie klienta da się obejść, dlatego uzupełniają ochronę `main`, a nie ją zastępują.
+
+---
+
+## 2026-12-03 — Praca agenta: jedno zadanie od gałęzi do PR (`/zadanie`)
+
+**Kontekst:** Część zadań z roadmapy i backlogu da się zlecić Claude Code bez nadzoru (harmonogram,
+chmura). Trzeba było rozdzielić, co agent robi sam, a o czym decyduje człowiek.
+
+**Decyzja:** Człowiek wybiera zadanie i merguje. Agent (`/zadanie <opis | nr issue>`) zakłada gałąź
+`claude/*`, koduje, uruchamia testy i kontrole, aktualizuje dokumentację w tym samym PR (akceptacja
+dokumentacji = merge) i otwiera PR; nigdy nie merguje. Naraz najwyżej jeden otwarty PR agenta.
+W strefach tylko-plan — zapis danych, migracje, Sentry, `app.json`/`eas.json`, polityka prywatności —
+agent zamiast kodu otwiera draft PR z planem.
+
+**Odrzucone:**
+- Pętla agentów uruchamiających kolejne zadania bez końca — rosnący kontekst, limity planu, brak
+  niezależnej weryfikacji.
+- Agent sam wybiera zadania z roadmapy — decyzje produktowe należą do człowieka.
+- `/koniec` zapisujący dokumentację bez akceptacji diffów — zostaje w sesjach interaktywnych.
+
+**Dlaczego:** Autonomia w wykonaniu, człowiek na bramkach. PR + CI to weryfikacja niezależna od agenta,
+który napisał kod.
