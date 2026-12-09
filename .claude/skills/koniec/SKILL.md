@@ -84,7 +84,13 @@ Poza plikami wypisz:
 
 - **Notion:** jedno zdanie — co użytkownik ma ręcznie zaktualizować
 - **`docs/ROADMAP.md`:** czy wymaga odświeżenia (patrz krok 2)
-- **Push repo głównego:** przypomnij
+- **Dokumentacja repo głównego przez PR** — `main` przyjmuje zmiany tylko z PR-a. Jeśli sesja
+  kończy się na gałęzi z otwartym PR-em, docs idą na nią. W przeciwnym razie podaj gotową komendę:
+
+  ```
+  git switch -c docs/RRRR-MM-DD && git add docs/STATUS.md docs/DECISIONS.md docs/BACKLOG.md CLAUDE.md && git commit -m "docs: sync after session RRRR-MM-DD" && git push -u origin docs/RRRR-MM-DD && gh pr create --fill --base main
+  ```
+
 - **Push repo prywatnego** — podaj gotową komendę do skopiowania:
 
   ```
