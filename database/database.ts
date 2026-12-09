@@ -16,7 +16,7 @@ export class DatabaseMigrationError extends Error {
   }
 }
 
-const migrations: string[] = [
+export const migrations: string[] = [
   // ─── v1: Full Schema ──────────────────────────────────────────────
   `
   CREATE TABLE IF NOT EXISTS exercises (
@@ -332,7 +332,7 @@ export const applyConnectionPragmas = async (db: SQLite.SQLiteDatabase) => {
   await db.execAsync('PRAGMA foreign_keys = ON;');
 };
 
-const runMigrations = async (db: SQLite.SQLiteDatabase) => {
+export const runMigrations = async (db: SQLite.SQLiteDatabase) => {
   await applyConnectionPragmas(db);
 
   const result = await db.getFirstAsync<{ user_version: number }>(

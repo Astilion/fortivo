@@ -1,0 +1,74 @@
+import Database from 'better-sqlite3';
+import type { SQLiteDatabase } from 'expo-sqlite';
+
+type RawDb = InstanceType<typeof Database>;
+type BindValue = string | number | null | Uint8Array;
+
+export interface TestDb {
+  db: SQLiteDatabase;
+  raw: RawDb;
+}
+
+// expo-sqlite accepts params both as one array and variadically.
+const flatten = (params: unknown[]): BindValue[] =>
+  params.length === 1 && Array.isArray(params[0])
+    ? (params[0] as BindValue[])
+    : (params as BindValue[]);
+
+const toRunResult = (info: Database.RunResult) => ({
+  changes: info.changes,
+  lastInsertRowId: Number(info.lastInsertRowid),
+});
+
+export const createTestDb = (): TestDb => {
+  const raw = new Database(':memory:');
+  raw.pragma('foreign_keys = ON');
+
+  const adapter = {
+    execAsync: async (sql: string): Promise<void> => {
+      raw.exec(sql);
+    },
+
+    runAsync: async (sql: string, ...params: unknown[]) =>
+      toRunResult(raw.prepare(sql).run(...flatten(params))),
+
+    getFirstAsync: async <T>(
+      sql: string,
+      ...params: unknown[]
+    ): Promise<T | null> =>
+      (raw.prepare(sql).get(...flatten(params)) as T | undefined) ?? null,
+
+    getAllAsync: async <T>(sql: string, ...params: unknown[]): Promise<T[]> =>
+      raw.prepare(sql).all(...flatten(params)) as T[],
+
+    // A plain BEGIN keeps expo-sqlite's "no nested transactions" behaviour:
+    // a BEGIN inside an open transaction throws here as it does on device.
+    withTransactionAsync: async (task: () => Promise<void>): Promise<void> => {
+      raw.exec('BEGIN');
+      try {
+        await task();
+        raw.exec('COMMIT');
+      } catch (error) {
+        // SQLite may have rolled back on its own (e.g. ON CONFLICT ROLLBACK);
+        // a second ROLLBACK would throw and hide the real error.
+        if (raw.inTransaction) raw.exec('ROLLBACK');
+        throw error;
+      }
+    },
+
+    prepareAsync: async (sql: string) => {
+      const statement = raw.prepare(sql);
+      return {
+        executeAsync: async (...params: unknown[]) =>
+          toRunResult(statement.run(...flatten(params))),
+        finalizeAsync: async () => {},
+      };
+    },
+
+    closeAsync: async (): Promise<void> => {
+      raw.close();
+    },
+  };
+
+  return { db: adapter as unknown as SQLiteDatabase, raw };
+};
