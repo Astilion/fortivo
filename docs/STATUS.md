@@ -1,9 +1,12 @@
 # Status — 2026-12-09
 
-**Wersja:** 0.6.9 (produkcja) · **Migracja bazy:** v10 · **main:** c52fac2
+**Wersja:** 0.6.9 (produkcja) · **Migracja bazy:** v10 · **main:** 63c36a4
 
 ## Zrobione ostatnio
 
+- **Reguły bazy w `CLAUDE.md`** (PR #13): nowa migracja = test świeżej instalacji + upgrade'u z danymi
+  w `__tests__/database/database.test.ts`, starych migracji się nie edytuje; reguła nowych tabel
+  (`generateId`, `created_at` + `updated_at`, `SET NULL` między agregatami).
 - **Testy runnera migracji** (PR #12): `__tests__/database/database.test.ts` na `createTestDb()` — świeża
   instalacja → v10, idempotencja, atomowość kroku przy błędzie, upgrade v8→v10 z danymi (backfill
   `workout_name`, `ON DELETE SET NULL`). Od teraz każda migracja v11+ wchodzi z takim testem (113/113 testów).
