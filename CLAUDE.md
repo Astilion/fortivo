@@ -190,8 +190,8 @@ Konwencja store'ów: akcje read-only niekrytyczne logują i zwracają wartość 
 
 ## Git & commits
 
-- Feature branch per task, merge `--no-ff`, delete after merge (local + remote)
-- Kolejność: branch → kod → smoke (`npx tsc --noEmit`, `npm run lint`, `npm test`, urządzenie) → commit → merge `--no-ff` → `branch -d` (local + remote) → push. **Wyjątek przy buildach:** commit musi wyprzedzić build, bo EAS czyta z gita.
+- Feature branch per task — także dokumentacja (`docs/<data>`). **Merge wyłącznie przez PR na GitHubie**, przyciskiem „Create a merge commit” (= `--no-ff`). Ruleset „Ochrona main”: PR + zielony check `ci` (gałąź aktualna względem `main` — „Update branch”), bez wyjątków, tylko merge commit; lokalny merge + push na `main` zostanie odrzucony. Uzasadnienie: `docs/DECISIONS.md`.
+- Kolejność: branch → kod → smoke (`npx tsc --noEmit`, `npm run lint`, `npm test`, urządzenie) → commit → push gałęzi → PR → zielone `ci` → merge na GitHubie → lokalnie `git switch main`, `git pull`, `git branch -d <gałąź>`. **Wyjątek przy buildach:** commit musi wyprzedzić build, bo EAS czyta z gita.
 - Periodyczny `git fetch --prune` na stale remoty
 - Nigdy force push na `main`. Przed reset albo force push gałęzi z PR-em sprawdź stan PR: `gh pr view <nr> --json state`
 - `CLAUDE.md` i `docs/` są **śledzone** — z wyjątkiem `docs/private/` (osobne prywatne repo)
