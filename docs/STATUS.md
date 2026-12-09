@@ -1,9 +1,12 @@
 # Status — 2026-12-09
 
-**Wersja:** 0.6.9 (produkcja) · **Migracja bazy:** v10 · **main:** 0ea27b2
+**Wersja:** 0.6.9 (produkcja) · **Migracja bazy:** v10 · **main:** c52fac2
 
 ## Zrobione ostatnio
 
+- **Testy runnera migracji** (PR #12): `__tests__/database/database.test.ts` na `createTestDb()` — świeża
+  instalacja → v10, idempotencja, atomowość kroku przy błędzie, upgrade v8→v10 z danymi (backfill
+  `workout_name`, `ON DELETE SET NULL`). Od teraz każda migracja v11+ wchodzi z takim testem (113/113 testów).
 - **Skille po adapterze SQLite** (PR #11): `/test` — testy serwisów domyślnie na `createTestDb()`,
   mock bazy tylko tam, gdzie test nie dotyka SQL; `/start` — SHA ze STATUS to rozjazd tylko, gdy
   commitu nie ma w historii `main` albo po nim weszło więcej niż jedno scalenie PR.
@@ -31,8 +34,8 @@
 
 ## Następny krok
 
-- **`/zadanie M1.17 krok 4`** — testy runnera migracji na adapterze `testDb` (decyzja 2026-12-03:
-  najpierw M1.17 kroki 3–4, potem v0.7).
-- M1.17 dalej: pozostałe kroki strategii testów, potem D8/D10/D12. Następnie v0.7 (kopia na Dysku Google).
+- **M1.17 krok 5** — rdzeń `workoutService` na `createTestDb()`: smart prefill, niemutowalność historii,
+  autosave UPSERT + diff-prune, overlay edycji.
+- M1.17 dalej: krok 6 (atomowość finiszu i zapisu planu), potem D8/D10/D12. Następnie v0.7 (kopia na Dysku Google).
 - Link do Sklepu Play w CV, prośba do testerów o opinie, odpowiedzi na opinie.
 - Osobna sesja: odświeżenie `ARCHITEKTURA.md` i materiałów `rekrutacja/` (audyt §8).
