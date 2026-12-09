@@ -1,9 +1,12 @@
 # Status — 2026-12-09
 
-**Wersja:** 0.6.9 (produkcja) · **Migracja bazy:** v10 · **main:** 6b6066f
+**Wersja:** 0.6.9 (produkcja) · **Migracja bazy:** v10 · **main:** 5c0276b
 
 ## Zrobione ostatnio
 
+- **Testy na prawdziwym SQLite** (PR #10): adapter `__tests__/helpers/testDb.ts` (`better-sqlite3`
+  in-memory), eksport `migrations`/`runMigrations`; `profileService.test.ts` przepisany z mocka na realny
+  zapis i odczyt po migracjach (101/101 testów).
 - **Ochrona `main` na GitHubie** (ruleset „Ochrona main”): tylko PR, wymagany zielony check `ci`,
   bez wyjątków (także dla właściciela), tylko merge commit.
 - **Narzędzia Claude Code** (PR #6–#8): zakazy w `.claude/settings.json` (Bash i PowerShell) —
@@ -25,8 +28,8 @@
 
 ## Następny krok
 
-- **`/zadanie M1.17 krok 3`** — decyzja 2026-12-03: najpierw M1.17 kroki 3–4 (prawdziwy SQLite
-  w testach + testy migracji), potem v0.7.
+- **`/zadanie M1.17 krok 4`** — testy runnera migracji na adapterze `testDb` (decyzja 2026-12-03:
+  najpierw M1.17 kroki 3–4, potem v0.7).
 - M1.17 dalej: pozostałe kroki strategii testów, potem D8/D10/D12. Następnie v0.7 (kopia na Dysku Google).
 - Link do Sklepu Play w CV, prośba do testerów o opinie, odpowiedzi na opinie.
 - Osobna sesja: odświeżenie `ARCHITEKTURA.md` i materiałów `rekrutacja/` (audyt §8).
