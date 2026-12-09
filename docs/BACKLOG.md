@@ -12,7 +12,8 @@
 - **D9** — brak testów rdzenia `workoutService` (snapshot round-trip, `seedActualsFromLastSession`, autosave
   UPSERT + diff-prune) i migracji. `__tests__/services/workoutService.test.ts` istnieje, ale na mockach pokrywa
   tylko wygasanie sesji, tydzień i szczegóły historii. Plan w `docs/private/fable-review/strategia-testow.md`
-  (SQLite in-memory przez better-sqlite3).
+  (SQLite in-memory przez better-sqlite3). Od 2026-12-09 (PR #10) adapter `__tests__/helpers/testDb.ts`
+  istnieje — brakuje samych testów `workoutService` i migracji.
 - **D10** — seed 272 ćwiczeń przy każdym boocie, bez transakcji.
 - **D11** — N+1 w `getWorkoutExercises` (do JOIN/IN).
 - **D12** — typy kłamiące na granicy serwis→UI (`WeeklyPlanDay.workout` non-null vs `null` + `as WeeklyPlan`, `{id,name} as Workout` w mailboxie).
