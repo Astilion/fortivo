@@ -6,7 +6,7 @@
 
 - **Testy rdzenia `workoutService` na prawdziwym SQLite** (PR #14): prefill przy aktywacji, niezmienność
   historii, autozapis (UPSERT po stałych ID sprawdzany przez `rowid`, przycinanie, kaskada), nakładka
-  w edycji. 16/16 mutacji serwisu wykrytych; 136/136 testów. Przy okazji wyszły dwa błędy z wcześniej
+  w edycji. 16/16 mutacji serwisu wykrytych; 141/141 testów. Przy okazji wyszły dwa błędy z wcześniej
   (uszkodzony snapshot blokuje start treningu albo otwarcie wpisu historii) — BACKLOG.
 - **Reguły bazy w `CLAUDE.md`** (PR #13): nowa migracja = test świeżej instalacji + upgrade'u z danymi
   w `__tests__/database/database.test.ts`, starych migracji się nie edytuje; reguła nowych tabel

@@ -20,7 +20,9 @@
   `getWorkoutHistoryDetails` nie łapie niczego — jeden uszkodzony wpis kończy się alertem i powrotem z ekranu
   szczegółów. Poprawka: walidacja kształtu (`Array.isArray(parsed?.exercises)`) + `null`/pusta lista
   i `logger.error`; testy dopisać obok istniejących „corrupt snapshot” w `workoutService.test.ts`.
-  Wiąże się z regułą „odczyt wersji snapshotu nie sprawdza” (`DECISIONS.md`).
+  Wiąże się z regułą „odczyt wersji snapshotu nie sprawdza” (`DECISIONS.md`). Luka w szczegółach historii
+  jest w testach jako `test.failing` („an entry with a corrupt snapshot still opens, with no exercises”) —
+  po poprawce zamienić na `test`.
 
 ## Reszta / drobne
 
