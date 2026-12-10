@@ -17,6 +17,7 @@ import {
   WorkoutExerciseWithSets,
   WorkoutSet,
 } from '@/types/training';
+import { ServiceError } from '@/utils/errors';
 import { logger } from '@/utils/logger';
 import { createTestDb, TestDb } from '../helpers/testDb';
 
@@ -804,6 +805,221 @@ describe('WorkoutService on a real SQLite database', () => {
         keep(exercises).flatMap((ex) => ex.sets).length,
       );
       expect(rowIdentities(other)).toEqual(otherBefore);
+    });
+  });
+
+  describe('finishing is all-or-nothing (finishWorkout)', () => {
+    const FINISH_FAILED = 'Nie udało się zapisać zakończonego treningu';
+
+    const count = (table: string) =>
+      (
+        t.raw.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get() as {
+          n: number;
+        }
+      ).n;
+
+    const workoutRow = (id: string) =>
+      t.raw
+        .prepare('SELECT is_active, started_at FROM workouts WHERE id = ?')
+        .get(id) as { is_active: number; started_at: string | null };
+
+    // A trigger is the only way to fail a chosen step of a real transaction
+    // without mocking the service; RAISE(ABORT) fails just that statement.
+    const failDeactivation = () =>
+      t.raw.exec(
+        `CREATE TRIGGER fail_deactivation BEFORE UPDATE OF is_active ON workouts
+         WHEN NEW.is_active = 0
+         BEGIN SELECT RAISE(ABORT, 'injected failure'); END`,
+      );
+
+    const finishError = (id: string, exercises: WorkoutExerciseWithSets[]) =>
+      workoutService
+        .finishWorkout(id, exercises)
+        .then(() => null)
+        .catch((error: unknown) => error);
+
+    const startSession = async () => {
+      const id = await createPlannedWorkout(workoutService, 'FBW A', [
+        ['ex_squat', [{ weight: 60 }, { weight: 60 }]],
+        ['ex_bench', [{ weight: 40 }, { weight: 40 }]],
+        ['ex_plank', [{ reps: 1, duration: 30 }]],
+      ]);
+      await workoutService.setActiveWorkout(id);
+      const done = withPerformed(await workoutService.getWorkoutExercises(id), [
+        [
+          { completed: true, actualReps: 5, actualWeight: 100 },
+          { completed: true, actualReps: 5, actualWeight: 105 },
+        ],
+        [
+          { completed: true, actualReps: 8, actualWeight: 50 },
+          { completed: false, actualReps: 8, actualWeight: 80 },
+        ],
+        [{ completed: true, actualDuration: 60 }],
+      ]);
+      return { id, done, before: liveSets(t, id), started: workoutRow(id) };
+    };
+
+    test('a failure at the last step leaves no history, no progress and the session still active', async () => {
+      const { id, done, before, started } = await startSession();
+      failDeactivation();
+
+      const error = await finishError(id, done);
+
+      expect(error).toBeInstanceOf(ServiceError);
+      expect(error).toMatchObject({
+        userMessage: FINISH_FAILED,
+        originalError: expect.objectContaining({
+          message: expect.stringContaining('injected failure'),
+        }),
+      });
+      expect(count('workout_history')).toBe(0);
+      expect(count('exercise_progress')).toBe(0);
+      expect(workoutRow(id)).toEqual(started);
+      expect(started.is_active).toBe(1);
+      expect(liveSets(t, id)).toEqual(before);
+      expect(logger.error).toHaveBeenCalledWith(
+        'WorkoutService.finishWorkout failed',
+        (error as ServiceError).originalError,
+      );
+    });
+
+    test('an exercise the database rejects undoes the sets already written', async () => {
+      const { id, done, before, started } = await startSession();
+      const unknown: WorkoutExerciseWithSets = {
+        id: 'we_unknown',
+        exercise: { ...catalogExercise('ex_squat'), id: 'ex_unknown' },
+        sets: [{ id: 'ws_unknown', reps: 5, completed: true }],
+      };
+
+      const error = await finishError(id, [...done, unknown]);
+
+      expect(error).toMatchObject({
+        userMessage: FINISH_FAILED,
+        originalError: expect.objectContaining({
+          message: expect.stringContaining('FOREIGN KEY'),
+        }),
+      });
+      expect(liveSets(t, id)).toEqual(before);
+      expect(count('workout_history')).toBe(0);
+      expect(count('exercise_progress')).toBe(0);
+      expect(workoutRow(id)).toEqual(started);
+    });
+
+    test('a retry after a failure saves the session exactly once', async () => {
+      const { id, done } = await startSession();
+      failDeactivation();
+      await finishError(id, done);
+      t.raw.exec('DROP TRIGGER fail_deactivation');
+
+      await workoutService.finishWorkout(id, done);
+
+      const history = await workoutService.getWorkoutHistory();
+      expect(history).toHaveLength(1);
+      expect(count('exercise_progress')).toBe(2);
+      expect(workoutRow(id)).toEqual({ is_active: 0, started_at: null });
+      const details = await workoutService.getWorkoutHistoryDetails(
+        history[0].id,
+      );
+      expect(
+        details.exercises.map((ex) =>
+          ex.sets.map((s) => [s.completed, s.actualWeight]),
+        ),
+      ).toEqual([
+        [
+          [true, 100],
+          [true, 105],
+        ],
+        [
+          [true, 50],
+          [false, 80],
+        ],
+        [[true, undefined]],
+      ]);
+    });
+
+    test('finishing an already finished session adds nothing', async () => {
+      const { id, done } = await startSession();
+      await workoutService.finishWorkout(id, done);
+      const finished = liveSets(t, id);
+
+      await workoutService.finishWorkout(
+        id,
+        withPerformed(done, [[{ actualWeight: 999 }]]),
+      );
+
+      expect(count('workout_history')).toBe(1);
+      expect(count('exercise_progress')).toBe(2);
+      expect(liveSets(t, id)).toEqual(finished);
+      expect(workoutRow(id)).toEqual({ is_active: 0, started_at: null });
+    });
+
+    test('progress keeps best weight, volume of completed sets and the workout name', async () => {
+      const { id, done } = await startSession();
+
+      await workoutService.finishWorkout(id, done);
+
+      const [entry] = await workoutService.getWorkoutHistory();
+      const completedAt = (
+        t.raw
+          .prepare('SELECT completed_at FROM workout_history WHERE id = ?')
+          .get(entry.id) as { completed_at: string }
+      ).completed_at;
+      expect(
+        t.raw
+          .prepare(
+            `SELECT exercise_id, user_id, date, max_weight, total_volume,
+                    personal_record, workout_name
+             FROM exercise_progress ORDER BY exercise_id`,
+          )
+          .all(),
+      ).toEqual([
+        {
+          exercise_id: 'ex_bench',
+          user_id: LOCAL_USER_ID,
+          date: completedAt,
+          max_weight: 50,
+          total_volume: 400,
+          personal_record: 1,
+          workout_name: 'FBW A',
+        },
+        {
+          exercise_id: 'ex_squat',
+          user_id: LOCAL_USER_ID,
+          date: completedAt,
+          max_weight: 105,
+          total_volume: 1025,
+          personal_record: 1,
+          workout_name: 'FBW A',
+        },
+      ]);
+    });
+
+    test('a later session is a record only where it beats the best weight', async () => {
+      const { id, done } = await startSession();
+      await workoutService.finishWorkout(id, done);
+      await workoutService.setActiveWorkout(id);
+
+      await workoutService.finishWorkout(
+        id,
+        withPerformed(await workoutService.getWorkoutExercises(id), [
+          [{ completed: true, actualReps: 5, actualWeight: 105 }],
+          [{ completed: true, actualReps: 8, actualWeight: 55 }],
+        ]),
+      );
+
+      expect(
+        t.raw
+          .prepare(
+            `SELECT exercise_id, max_weight, personal_record FROM exercise_progress
+             ORDER BY exercise_id, rowid`,
+          )
+          .all(),
+      ).toEqual([
+        { exercise_id: 'ex_bench', max_weight: 50, personal_record: 1 },
+        { exercise_id: 'ex_bench', max_weight: 55, personal_record: 1 },
+        { exercise_id: 'ex_squat', max_weight: 105, personal_record: 1 },
+        { exercise_id: 'ex_squat', max_weight: 105, personal_record: 0 },
+      ]);
     });
   });
 
