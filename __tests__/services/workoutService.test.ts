@@ -1,11 +1,28 @@
-import { describe, test, expect, jest, beforeEach } from '@jest/globals';
+import {
+  describe,
+  test,
+  expect,
+  jest,
+  beforeEach,
+  afterEach,
+} from '@jest/globals';
 import { UNKNOWN_DURATION } from '@/constants/activeWorkout';
+import { LOCAL_USER_ID } from '@/constants/User';
+import { runMigrations } from '@/database/database';
 import { hasCompletedSets, WorkoutService } from '@/services/workoutService';
 import {
+  Exercise,
   PerformanceSnapshot,
+  PerformanceSnapshotSet,
   WorkoutExerciseWithSets,
   WorkoutSet,
 } from '@/types/training';
+import { logger } from '@/utils/logger';
+import { createTestDb, TestDb } from '../helpers/testDb';
+
+jest.mock('@/utils/logger', () => ({
+  logger: { log: jest.fn(), warn: jest.fn(), error: jest.fn(), db: jest.fn() },
+}));
 
 const mockDb = {
   getFirstAsync: jest.fn<(...args: any[]) => Promise<any>>(),
@@ -217,5 +234,662 @@ describe('getWorkoutHistoryDetails', () => {
     expect(details.stats.completedSets).toBe(2);
     expect(details.stats.totalSets).toBe(4);
     expect(details.actualDuration).toBeNull();
+  });
+});
+
+const CATALOG = {
+  ex_squat: { name: 'Przysiad', measurementType: 'reps' },
+  ex_bench: { name: 'Wyciskanie leżąc', measurementType: 'reps' },
+  ex_plank: { name: 'Deska', measurementType: 'time' },
+  ex_run: { name: 'Bieg', measurementType: 'distance' },
+} as const;
+
+type CatalogId = keyof typeof CATALOG;
+type PlannedExercise = [CatalogId, Partial<WorkoutSet>[]];
+
+interface LiveSetRow {
+  id: string;
+  workout_exercise_id: string;
+  exercise_id: string;
+  completed: number;
+  actual_reps: number | null;
+  actual_weight: number | null;
+  actual_rpe: number | null;
+  actual_duration: number | null;
+  actual_distance: number | null;
+}
+
+const catalogExercise = (id: CatalogId): Exercise => ({
+  id,
+  name: CATALOG[id].name,
+  measurementType: CATALOG[id].measurementType,
+  categories: [],
+  muscleGroups: [],
+  isCustom: false,
+  createdAt: new Date(STARTED_AT),
+});
+
+const seedCatalog = (t: TestDb) => {
+  const insert = t.raw.prepare(
+    `INSERT INTO exercises (id, name, categories, muscle_groups, measurement_type, created_at)
+     VALUES (?, ?, '[]', '[]', ?, ?)`,
+  );
+  for (const [id, { name, measurementType }] of Object.entries(CATALOG)) {
+    insert.run(id, name, measurementType, STARTED_AT);
+  }
+};
+
+const toPlan = (plan: PlannedExercise[]): WorkoutExerciseWithSets[] =>
+  plan.map(([exerciseId, sets], i) => ({
+    id: `plan_${i}`,
+    exercise: catalogExercise(exerciseId),
+    sets: sets.map((s, j) => ({
+      id: `plan_${i}_${j}`,
+      reps: 8,
+      completed: false,
+      ...s,
+    })),
+  }));
+
+const createPlannedWorkout = async (
+  service: WorkoutService,
+  name: string,
+  plan: PlannedExercise[],
+) => {
+  const { id } = await service.createWorkout({
+    name,
+    date: new Date(STARTED_AT),
+    completed: false,
+  });
+  await service.saveWorkoutExercises(id, toPlan(plan));
+  return id;
+};
+
+const withPerformed = (
+  exercises: WorkoutExerciseWithSets[],
+  performed: Partial<WorkoutSet>[][],
+): WorkoutExerciseWithSets[] =>
+  exercises.map((ex, i) => ({
+    ...ex,
+    sets: ex.sets.map((s, j) => ({ ...s, ...performed[i]?.[j] })),
+  }));
+
+const performSession = async (
+  service: WorkoutService,
+  workoutId: string,
+  performed: Partial<WorkoutSet>[][],
+) => {
+  await service.setActiveWorkout(workoutId);
+  const exercises = await service.getWorkoutExercises(workoutId);
+  await service.finishWorkout(workoutId, withPerformed(exercises, performed));
+};
+
+const liveSets = (t: TestDb, workoutId: string) =>
+  t.raw
+    .prepare(
+      `SELECT ws.*, we.exercise_id FROM workout_sets ws
+       JOIN workout_exercises we ON we.id = ws.workout_exercise_id
+       WHERE we.workout_id = ?
+       ORDER BY we.exercise_order, ws.set_order`,
+    )
+    .all(workoutId) as LiveSetRow[];
+
+const actualsOf = (row: LiveSetRow) => ({
+  reps: row.actual_reps,
+  weight: row.actual_weight,
+  rpe: row.actual_rpe,
+  duration: row.actual_duration,
+  distance: row.actual_distance,
+});
+
+const NO_ACTUALS = {
+  reps: null,
+  weight: null,
+  rpe: null,
+  duration: null,
+  distance: null,
+};
+
+const snapshotSet = (
+  overrides: Partial<PerformanceSnapshotSet> = {},
+): PerformanceSnapshotSet => ({
+  completed: true,
+  reps: 8,
+  weight: 60,
+  rpe: null,
+  tempo: null,
+  duration: null,
+  distance: null,
+  actualReps: null,
+  actualWeight: null,
+  actualRpe: null,
+  actualDuration: null,
+  actualDistance: null,
+  ...overrides,
+});
+
+const squatSnapshot = (actualWeight: number) =>
+  JSON.stringify({
+    version: 1,
+    exercises: [
+      {
+        exerciseId: 'ex_squat',
+        name: 'Przysiad',
+        measurementType: 'reps',
+        sets: [snapshotSet({ actualReps: 5, actualWeight })],
+      },
+    ],
+  } satisfies PerformanceSnapshot);
+
+const insertHistory = (
+  t: TestDb,
+  id: string,
+  workoutId: string,
+  completedAt: string,
+  performanceData: string | null,
+) => {
+  t.raw
+    .prepare(
+      `INSERT INTO workout_history
+         (id, workout_id, workout_name, user_id, completed_at, actual_duration, performance_data)
+       VALUES (?, ?, 'FBW A', ?, ?, 60, ?)`,
+    )
+    .run(id, workoutId, LOCAL_USER_ID, completedAt, performanceData);
+};
+
+describe('WorkoutService on a real SQLite database', () => {
+  let t: TestDb;
+  let workoutService: WorkoutService;
+
+  beforeEach(async () => {
+    jest.clearAllMocks();
+    t = createTestDb();
+    await runMigrations(t.db);
+    seedCatalog(t);
+    workoutService = new WorkoutService(t.db);
+  });
+
+  afterEach(() => {
+    t.raw.close();
+  });
+
+  describe('activation prefills last session (setActiveWorkout)', () => {
+    test('opens with the values done last time, with nothing checked off', async () => {
+      const id = await createPlannedWorkout(workoutService, 'FBW A', [
+        ['ex_squat', [{ weight: 60 }, { weight: 60 }]],
+        ['ex_plank', [{ reps: 1, duration: 30 }]],
+      ]);
+      await performSession(workoutService, id, [
+        [
+          { completed: true, actualReps: 8, actualWeight: 100, actualRpe: 8 },
+          { completed: true, actualReps: 6, actualWeight: 105 },
+        ],
+        [{ completed: true, actualDuration: 45 }],
+      ]);
+
+      await workoutService.setActiveWorkout(id);
+
+      const sets = liveSets(t, id);
+      expect(sets.map(actualsOf)).toEqual([
+        { ...NO_ACTUALS, reps: 8, weight: 100, rpe: 8 },
+        { ...NO_ACTUALS, reps: 6, weight: 105 },
+        { ...NO_ACTUALS, duration: 45 },
+      ]);
+      expect(sets.map((s) => s.completed)).toEqual([0, 0, 0]);
+    });
+
+    test('a zero done last time is prefilled as 0, not left empty', async () => {
+      const id = await createPlannedWorkout(workoutService, 'FBW A', [
+        ['ex_squat', [{ weight: 20 }]],
+      ]);
+      await performSession(workoutService, id, [
+        [{ completed: true, actualReps: 0, actualWeight: 0 }],
+      ]);
+
+      await workoutService.setActiveWorkout(id);
+
+      expect(actualsOf(liveSets(t, id)[0])).toEqual({
+        ...NO_ACTUALS,
+        reps: 0,
+        weight: 0,
+      });
+    });
+
+    test('prefills from the most recent session that has a snapshot', async () => {
+      const id = await createPlannedWorkout(workoutService, 'FBW A', [
+        ['ex_squat', [{ weight: 60 }]],
+      ]);
+      // Inserted oldest first so that rowid order alone would pick the wrong row.
+      insertHistory(
+        t,
+        'wh_old',
+        id,
+        '2026-09-03T18:00:00.000Z',
+        squatSnapshot(100),
+      );
+      insertHistory(
+        t,
+        'wh_new',
+        id,
+        '2026-09-10T18:00:00.000Z',
+        squatSnapshot(110),
+      );
+      insertHistory(t, 'wh_legacy', id, '2026-09-12T18:00:00.000Z', null);
+
+      await workoutService.setActiveWorkout(id);
+
+      expect(liveSets(t, id)[0].actual_weight).toBe(110);
+    });
+
+    test('after a plan edit only matching sets are prefilled, new ones stay empty', async () => {
+      const id = await createPlannedWorkout(workoutService, 'FBW A', [
+        ['ex_squat', [{ weight: 60 }]],
+        ['ex_plank', [{ reps: 1, duration: 30 }]],
+      ]);
+      await performSession(workoutService, id, [
+        [{ completed: true, actualReps: 5, actualWeight: 100 }],
+        [{ completed: true, actualDuration: 45 }],
+      ]);
+      await workoutService.saveWorkoutExercises(
+        id,
+        toPlan([
+          ['ex_bench', [{ weight: 40 }]],
+          ['ex_squat', [{ weight: 60 }, { weight: 65 }]],
+        ]),
+      );
+
+      await workoutService.setActiveWorkout(id);
+
+      const sets = liveSets(t, id);
+      expect(sets.map((s) => [s.exercise_id, actualsOf(s)])).toEqual([
+        ['ex_bench', NO_ACTUALS],
+        ['ex_squat', { ...NO_ACTUALS, reps: 5, weight: 100 }],
+        ['ex_squat', NO_ACTUALS],
+      ]);
+    });
+
+    test('the same exercise twice in a workout is prefilled in order, each from its own entry', async () => {
+      const id = await createPlannedWorkout(workoutService, 'FBW A', [
+        ['ex_squat', [{ weight: 60 }]],
+        ['ex_bench', [{ weight: 40 }]],
+        ['ex_squat', [{ weight: 50 }]],
+      ]);
+      await performSession(workoutService, id, [
+        [{ completed: true, actualReps: 5, actualWeight: 100 }],
+        [{ completed: true, actualReps: 8, actualWeight: 50 }],
+        [{ completed: true, actualReps: 12, actualWeight: 70 }],
+      ]);
+
+      await workoutService.setActiveWorkout(id);
+
+      expect(liveSets(t, id).map((s) => s.actual_weight)).toEqual([
+        100, 50, 70,
+      ]);
+    });
+
+    test('without a finished session leftovers of a discarded session are cleared', async () => {
+      const id = await createPlannedWorkout(workoutService, 'FBW A', [
+        ['ex_squat', [{ weight: 60 }]],
+      ]);
+      t.raw
+        .prepare('UPDATE workout_sets SET actual_weight = 99, completed = 1')
+        .run();
+
+      await workoutService.setActiveWorkout(id);
+
+      const set = liveSets(t, id)[0];
+      expect(actualsOf(set)).toEqual(NO_ACTUALS);
+      expect(set.completed).toBe(0);
+    });
+
+    test('the activated workout becomes the only active one, with a start time', async () => {
+      const other = await createPlannedWorkout(workoutService, 'Push B', [
+        ['ex_bench', [{ weight: 40 }]],
+      ]);
+      const id = await createPlannedWorkout(workoutService, 'FBW A', [
+        ['ex_squat', [{ weight: 60 }]],
+      ]);
+      await workoutService.setActiveWorkout(other);
+
+      await workoutService.setActiveWorkout(id);
+
+      expect(
+        t.raw
+          .prepare('SELECT id, started_at FROM workouts WHERE is_active = 1')
+          .all(),
+      ).toEqual([{ id, started_at: expect.any(String) }]);
+    });
+
+    test('a corrupt snapshot falls back to planned values instead of blocking the start', async () => {
+      const id = await createPlannedWorkout(workoutService, 'FBW A', [
+        ['ex_squat', [{ weight: 60 }]],
+      ]);
+      insertHistory(t, 'wh_1', id, '2026-09-10T18:00:00.000Z', '{"version":1,');
+
+      await workoutService.setActiveWorkout(id);
+
+      expect(actualsOf(liveSets(t, id)[0])).toEqual(NO_ACTUALS);
+      expect((await workoutService.getActiveWorkout())?.id).toBe(id);
+      expect(logger.error).toHaveBeenCalledWith(
+        'WorkoutService.getLatestPerformanceSnapshot parse failed',
+        expect.any(SyntaxError),
+      );
+    });
+  });
+
+  describe('history is an immutable snapshot', () => {
+    test('repeating the workout does not change an earlier history entry', async () => {
+      const id = await createPlannedWorkout(workoutService, 'FBW A', [
+        ['ex_squat', [{ weight: 60 }]],
+      ]);
+      await performSession(workoutService, id, [
+        [{ completed: true, actualReps: 5, actualWeight: 100 }],
+      ]);
+      const [first] = await workoutService.getWorkoutHistory();
+
+      await performSession(workoutService, id, [
+        [{ completed: true, actualReps: 3, actualWeight: 120 }],
+      ]);
+
+      const details = await workoutService.getWorkoutHistoryDetails(first.id);
+      expect(details.exercises[0].sets[0]).toMatchObject({
+        completed: true,
+        actualReps: 5,
+        actualWeight: 100,
+      });
+      expect(details.stats.totalVolume).toBe(500);
+      expect(liveSets(t, id)[0].actual_weight).toBe(120);
+    });
+
+    test('an entry stays readable after its workout is deleted', async () => {
+      const id = await createPlannedWorkout(workoutService, 'FBW A', [
+        ['ex_squat', [{ weight: 60 }]],
+      ]);
+      await performSession(workoutService, id, [
+        [{ completed: true, actualReps: 5, actualWeight: 100 }],
+      ]);
+      const [entry] = await workoutService.getWorkoutHistory();
+
+      await workoutService.deleteWorkout(id);
+
+      const details = await workoutService.getWorkoutHistoryDetails(entry.id);
+      expect(details.workoutId).toBeNull();
+      expect(details.workoutName).toBe('FBW A');
+      expect(details.exercises[0].exercise.name).toBe('Przysiad');
+      expect(details.exercises[0].sets[0]).toMatchObject({
+        actualReps: 5,
+        actualWeight: 100,
+      });
+    });
+  });
+
+  describe('autosave of the active workout (saveActiveWorkoutSnapshot)', () => {
+    const startSession = async () => {
+      const id = await createPlannedWorkout(workoutService, 'FBW A', [
+        ['ex_squat', [{ weight: 60 }, { weight: 60 }]],
+        ['ex_bench', [{ weight: 40 }]],
+      ]);
+      // Created later, so it owns the highest rowids: a DELETE + reinsert of
+      // the session rows cannot get their old rowids back.
+      const other = await createPlannedWorkout(workoutService, 'Push B', [
+        ['ex_bench', [{ weight: 40 }, { weight: 40 }]],
+      ]);
+      await workoutService.setActiveWorkout(id);
+      return {
+        id,
+        other,
+        exercises: await workoutService.getWorkoutExercises(id),
+      };
+    };
+
+    const rowIdentities = (workoutId: string) =>
+      t.raw
+        .prepare(
+          `SELECT we.id, we.rowid FROM workout_exercises we WHERE we.workout_id = ?
+           UNION ALL
+           SELECT ws.id, ws.rowid FROM workout_sets ws
+           JOIN workout_exercises we ON we.id = ws.workout_exercise_id
+           WHERE we.workout_id = ?
+           ORDER BY 1`,
+        )
+        .all(workoutId, workoutId) as { id: string; rowid: number }[];
+
+    test('saving again updates the same rows instead of replacing them', async () => {
+      const { id, exercises } = await startSession();
+      const before = rowIdentities(id);
+
+      await workoutService.saveActiveWorkoutSnapshot(
+        id,
+        withPerformed(exercises, [[{ actualWeight: 100 }]]),
+      );
+      await workoutService.saveActiveWorkoutSnapshot(
+        id,
+        withPerformed(exercises, [[{ actualWeight: 102, completed: true }]]),
+      );
+
+      expect(rowIdentities(id)).toEqual(before);
+      expect(liveSets(t, id)[0]).toMatchObject({
+        actual_weight: 102,
+        completed: 1,
+      });
+    });
+
+    test('a zero typed in during the session is stored as 0', async () => {
+      const { id, exercises } = await startSession();
+
+      await workoutService.saveActiveWorkoutSnapshot(
+        id,
+        withPerformed(exercises, [[{ actualReps: 0, actualWeight: 0 }]]),
+      );
+
+      expect(actualsOf(liveSets(t, id)[0])).toEqual({
+        ...NO_ACTUALS,
+        reps: 0,
+        weight: 0,
+      });
+    });
+
+    test('a removed set is deleted and the remaining rows stay untouched', async () => {
+      const { id, exercises } = await startSession();
+      const [squat, bench] = exercises;
+      const before = rowIdentities(id);
+
+      await workoutService.saveActiveWorkoutSnapshot(id, [
+        { ...squat, sets: [squat.sets[1]] },
+        bench,
+      ]);
+
+      expect(rowIdentities(id)).toEqual(
+        before.filter((row) => row.id !== squat.sets[0].id),
+      );
+    });
+
+    test('a removed exercise disappears together with its sets', async () => {
+      const { id, exercises } = await startSession();
+      const [squat, bench] = exercises;
+
+      await workoutService.saveActiveWorkoutSnapshot(id, [bench]);
+
+      expect(
+        t.raw
+          .prepare('SELECT id FROM workout_exercises WHERE workout_id = ?')
+          .all(id),
+      ).toEqual([{ id: bench.id }]);
+      expect(
+        t.raw
+          .prepare('SELECT id FROM workout_sets WHERE workout_exercise_id = ?')
+          .all(squat.id),
+      ).toEqual([]);
+    });
+
+    test('an exercise added during the session is saved with its sets', async () => {
+      const { id, exercises } = await startSession();
+      const added: WorkoutExerciseWithSets = {
+        id: 'we_added',
+        exercise: catalogExercise('ex_plank'),
+        sets: [
+          {
+            id: 'ws_added',
+            reps: 1,
+            duration: 30,
+            completed: true,
+            actualDuration: 40,
+          },
+        ],
+      };
+
+      await workoutService.saveActiveWorkoutSnapshot(id, [...exercises, added]);
+
+      expect(liveSets(t, id).at(-1)).toMatchObject({
+        id: 'ws_added',
+        workout_exercise_id: 'we_added',
+        exercise_id: 'ex_plank',
+        completed: 1,
+        actual_duration: 40,
+      });
+    });
+
+    test('reordering exercises keeps their rows and stores the new order', async () => {
+      const { id, exercises } = await startSession();
+      const [squat, bench] = exercises;
+      const before = rowIdentities(id);
+
+      await workoutService.saveActiveWorkoutSnapshot(id, [bench, squat]);
+
+      expect(rowIdentities(id)).toEqual(before);
+      expect(
+        t.raw
+          .prepare(
+            `SELECT id, exercise_order FROM workout_exercises
+             WHERE workout_id = ? ORDER BY exercise_order`,
+          )
+          .all(id),
+      ).toEqual([
+        { id: bench.id, exercise_order: 0 },
+        { id: squat.id, exercise_order: 1 },
+      ]);
+    });
+
+    test.each([
+      ['every exercise is removed', (): WorkoutExerciseWithSets[] => []],
+      [
+        'some exercises are kept',
+        (exercises: WorkoutExerciseWithSets[]) => exercises.slice(1),
+      ],
+    ])('pruning never touches another workout when %s', async (_, keep) => {
+      const { id, other, exercises } = await startSession();
+      const otherBefore = rowIdentities(other);
+
+      await workoutService.saveActiveWorkoutSnapshot(id, keep(exercises));
+
+      expect(liveSets(t, id)).toHaveLength(
+        keep(exercises).flatMap((ex) => ex.sets).length,
+      );
+      expect(rowIdentities(other)).toEqual(otherBefore);
+    });
+  });
+
+  describe('edit form opens on last session values (getWorkoutExercisesForEdit)', () => {
+    test('the five planned numbers come from last session, everything else from the plan', async () => {
+      const id = await createPlannedWorkout(workoutService, 'FBW A', [
+        [
+          'ex_squat',
+          [
+            {
+              reps: 8,
+              weight: 60,
+              rpe: 7,
+              tempo: '3-1-1-0',
+              restTime: 90,
+              notes: 'pauza na dole',
+            },
+          ],
+        ],
+        ['ex_plank', [{ reps: 1, duration: 30 }]],
+        ['ex_run', [{ reps: 1, distance: 1000 }]],
+      ]);
+      await performSession(workoutService, id, [
+        [{ completed: true, actualReps: 10, actualWeight: 70, actualRpe: 9 }],
+        [{ completed: true, actualDuration: 45 }],
+        [{ completed: true, actualDistance: 1200 }],
+      ]);
+      const live = await workoutService.getWorkoutExercises(id);
+
+      const edit = await workoutService.getWorkoutExercisesForEdit(id);
+
+      expect(edit.map((ex) => ex.sets[0])).toEqual([
+        { ...live[0].sets[0], reps: 10, weight: 70, rpe: 9 },
+        { ...live[1].sets[0], duration: 45 },
+        { ...live[2].sets[0], distance: 1200 },
+      ]);
+      expect(edit[0].sets[0]).toMatchObject({
+        tempo: '3-1-1-0',
+        restTime: 90,
+        notes: 'pauza na dole',
+      });
+    });
+
+    test('a zero done last time overlays as 0, a missing value keeps the plan', async () => {
+      const id = await createPlannedWorkout(workoutService, 'FBW A', [
+        ['ex_squat', [{ reps: 8, weight: 20, rpe: 7 }]],
+      ]);
+      await performSession(workoutService, id, [
+        [{ completed: true, actualReps: 12, actualWeight: 0 }],
+      ]);
+
+      const [squat] = await workoutService.getWorkoutExercisesForEdit(id);
+
+      expect(squat.sets[0]).toMatchObject({ reps: 12, weight: 0, rpe: 7 });
+    });
+
+    test('duplicates match in order and sets added after the session keep the plan', async () => {
+      const id = await createPlannedWorkout(workoutService, 'FBW A', [
+        ['ex_squat', [{ weight: 60 }]],
+        ['ex_bench', [{ weight: 40 }]],
+        ['ex_squat', [{ weight: 50 }]],
+      ]);
+      await performSession(workoutService, id, [
+        [{ completed: true, actualReps: 5, actualWeight: 100 }],
+        [{ completed: true, actualReps: 8, actualWeight: 50 }],
+        [{ completed: true, actualReps: 12, actualWeight: 70 }],
+      ]);
+      await workoutService.saveWorkoutExercises(
+        id,
+        toPlan([
+          ['ex_squat', [{ weight: 60 }, { weight: 65 }]],
+          ['ex_bench', [{ weight: 40 }]],
+          ['ex_squat', [{ weight: 50 }]],
+        ]),
+      );
+
+      const edit = await workoutService.getWorkoutExercisesForEdit(id);
+
+      expect(edit.map((ex) => ex.sets.map((s) => s.weight))).toEqual([
+        [100, 65],
+        [50],
+        [70],
+      ]);
+    });
+
+    test('without a finished session the plan is returned unchanged', async () => {
+      const id = await createPlannedWorkout(workoutService, 'FBW A', [
+        ['ex_squat', [{ weight: 60 }]],
+      ]);
+
+      expect(await workoutService.getWorkoutExercisesForEdit(id)).toEqual(
+        await workoutService.getWorkoutExercises(id),
+      );
+    });
+
+    test('a corrupt snapshot returns the plan unchanged', async () => {
+      const id = await createPlannedWorkout(workoutService, 'FBW A', [
+        ['ex_squat', [{ weight: 60 }]],
+      ]);
+      insertHistory(t, 'wh_1', id, '2026-09-10T18:00:00.000Z', 'not json');
+
+      expect(await workoutService.getWorkoutExercisesForEdit(id)).toEqual(
+        await workoutService.getWorkoutExercises(id),
+      );
+    });
   });
 });
