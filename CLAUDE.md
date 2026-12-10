@@ -225,7 +225,7 @@ Konwencja store'ów: akcje read-only niekrytyczne logują i zwracają wartość 
 - Typecheck: `npx tsc --noEmit`
 - Tests: `npm test` (jest)
 - Nowe testy i testy regresyjne: skill `/test` (`.claude/skills/test/SKILL.md`) — wzorce, kolejność czerwony → zielony
-- Jedno zadanie od gałęzi do PR (także bez człowieka): skill `/zadanie <opis | nr issue>` (`.claude/skills/zadanie/SKILL.md`) — nigdy nie merguje
+- Jedno zadanie od gałęzi do PR (także bez człowieka): skill `/zadanie <opis | nr issue>` (`.claude/skills/zadanie/SKILL.md`) — lokalnie zaczyna od `git pull --prune` na `main` w obu repo i usunięcia gałęzi z upstreamem „gone” (tylko `git branch -d`); nigdy nie merguje
 - Build (preview): `eas build --profile preview --platform android`
 - Build (production): `eas build --profile production --platform android`
 - Build + wysyłka do Play: `eas build --profile production --platform android --auto-submit`

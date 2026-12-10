@@ -1,6 +1,6 @@
 ---
 name: zadanie
-description: Prowadzi jedno zadanie w Fortivo od gałęzi do otwartego PR — także bez człowieka (harmonogram, chmura). Argument to opis zadania albo numer issue. Sprawdza, czy zadanie jest w ROADMAP/BACKLOG i nie łamie DECISIONS, koduje wg CLAUDE.md, uruchamia kontrole i /code-review, aktualizuje docs i otwiera PR. Nigdy nie merguje. Uruchamiać wyłącznie na wyraźne polecenie /zadanie.
+description: Prowadzi jedno zadanie w Fortivo od gałęzi do otwartego PR — także bez człowieka (harmonogram, chmura). Argument to opis zadania albo numer issue. Lokalnie najpierw aktualizuje main w obu repo i usuwa (git branch -d) gałęzie z upstreamem „gone”. Sprawdza, czy zadanie jest w ROADMAP/BACKLOG i nie łamie DECISIONS, koduje wg CLAUDE.md, uruchamia kontrole i /code-review, aktualizuje docs i otwiera PR. Nigdy nie merguje. Uruchamiać wyłącznie na wyraźne polecenie /zadanie.
 argument-hint: '<opis zadania> | <nr issue>'
 disable-model-invocation: true
 ---
@@ -14,6 +14,25 @@ pytań i nie czekasz na akceptację. Bramką akceptacji jest review PR-a, nie ro
 
 **Przerwij i zgłoś** znaczy: nie twórz gałęzi ani PR-a, nie zmieniaj plików, zakończ
 wiadomością `**Przerwane:** <powód w jednym zdaniu>` + to, czego brakuje, żeby ruszyć.
+
+## 0. Sprzątanie lokalne
+
+Tylko gdy istnieje `docs/private/`, czyli przy pracy lokalnej. W chmurze pomiń cały krok.
+Sprzątanie gałęzi nie jest „zmianą plików” w rozumieniu „przerwij i zgłoś”: jeśli dalsza
+bramka przerwie zadanie, to, co tu usunięte, zostaje usunięte i trafia do raportu.
+
+1. `git status --porcelain` i `git -C docs/private status --porcelain` — którykolwiek
+   niepusty → przerwij i zgłoś (wypisz pliki i repo).
+2. W obu repo `git switch main && git pull --prune` (prywatne przez `git -C docs/private`;
+   w PowerShell 5.1 kolejno: `;` + `if ($?)`). Błąd → przerwij i zgłoś z outputem gita.
+3. W obu repo gałęzie lokalne z upstreamem „gone”:
+   `git for-each-ref --format="%(refname:short) %(upstream:track)" refs/heads` → wiersze
+   z `[gone]`. Każdą usuń przez `git branch -d <gałąź>` — **nigdy `-D`**. Odmowa
+   (np. `not fully merged`) → zostaw gałąź, nie próbuj innym sposobem, zapisz komunikat gita.
+   Gałęzi bez upstreamu i z istniejącym upstreamem nie ruszasz.
+4. Raport sprzątania dołącz do ostatniej wiadomości (także do `**Przerwane:**`), osobno dla
+   każdego repo: usunięte gałęzie; gałęzie, które zostały, z powodem (odmowa `-d` z komunikatem
+   gita, upstream istnieje, brak upstreamu). Nic do usunięcia → „Sprzątanie: bez zmian”.
 
 ## 1. Warunki wejścia
 
