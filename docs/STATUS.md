@@ -1,9 +1,13 @@
-# Status — 2026-12-09
+# Status — 2026-12-10
 
-**Wersja:** 0.6.9 (produkcja) · **Migracja bazy:** v10 · **main:** 63c36a4
+**Wersja:** 0.6.9 (produkcja) · **Migracja bazy:** v10 · **main:** 2280a90
 
 ## Zrobione ostatnio
 
+- **Testy rdzenia `workoutService` na prawdziwym SQLite** (PR #14): prefill przy aktywacji, niezmienność
+  historii, autozapis (UPSERT po stałych ID sprawdzany przez `rowid`, przycinanie, kaskada), nakładka
+  w edycji. 16/16 mutacji serwisu wykrytych; 136/136 testów. Przy okazji wyszły dwa błędy z wcześniej
+  (uszkodzony snapshot blokuje start treningu albo otwarcie wpisu historii) — BACKLOG.
 - **Reguły bazy w `CLAUDE.md`** (PR #13): nowa migracja = test świeżej instalacji + upgrade'u z danymi
   w `__tests__/database/database.test.ts`, starych migracji się nie edytuje; reguła nowych tabel
   (`generateId`, `created_at` + `updated_at`, `SET NULL` między agregatami).
@@ -37,8 +41,8 @@
 
 ## Następny krok
 
-- **M1.17 krok 5** — rdzeń `workoutService` na `createTestDb()`: smart prefill, niemutowalność historii,
-  autosave UPSERT + diff-prune, overlay edycji.
-- M1.17 dalej: krok 6 (atomowość finiszu i zapisu planu), potem D8/D10/D12. Następnie v0.7 (kopia na Dysku Google).
+- **M1.17 krok 6** — atomowość finiszu i zapisu planu na `createTestDb()`: błąd w środku → zero wpisów
+  historii, trening dalej aktywny, ponowna próba bez duplikatu; to samo dla dni planu.
+- M1.17 dalej: odporny odczyt snapshotu (BACKLOG), D8/D10/D12. Następnie v0.7 (kopia na Dysku Google).
 - Link do Sklepu Play w CV, prośba do testerów o opinie, odpowiedzi na opinie.
 - Osobna sesja: odświeżenie `ARCHITEKTURA.md` i materiałów `rekrutacja/` (audyt §8).

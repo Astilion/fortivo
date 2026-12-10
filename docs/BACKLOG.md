@@ -9,15 +9,18 @@
 ## Otwarte pozycje audytu (→ M1.17)
 
 - **D8** — `saveWorkoutExercises` = DELETE + reinsert z nowymi ID (stąd guard blokujący edycję aktywnego treningu). Docelowo UPSERT + diff-prune jak w `saveActiveWorkoutSnapshot`.
-- **D9** — brak testów rdzenia `workoutService` (snapshot round-trip, `seedActualsFromLastSession`, autosave
-  UPSERT + diff-prune) i migracji. `__tests__/services/workoutService.test.ts` istnieje, ale na mockach pokrywa
-  tylko wygasanie sesji, tydzień i szczegóły historii. Plan w `docs/private/fable-review/strategia-testow.md`
-  (SQLite in-memory przez better-sqlite3). Od 2026-12-09 (PR #10) adapter `__tests__/helpers/testDb.ts`
-  istnieje; testy migracji są od 2026-12-09 (PR #12, `__tests__/database/database.test.ts`) — brakuje
-  testów `workoutService`.
 - **D10** — seed 272 ćwiczeń przy każdym boocie, bez transakcji.
 - **D11** — N+1 w `getWorkoutExercises` (do JOIN/IN).
 - **D12** — typy kłamiące na granicy serwis→UI (`WeeklyPlanDay.workout` non-null vs `null` + `as WeeklyPlan`, `{id,name} as Workout` w mailboxie).
+- **Odczyt snapshotu `performance_data` nie znosi uszkodzeń** (2026-12-10, `/code-review` przy PR #14).
+  `getLatestPerformanceSnapshot` łapie tylko błąd `JSON.parse`. Poprawny JSON bez tablicy `exercises`
+  (np. `{"version":1}` — przyszła wersja snapshotu albo częściowe uszkodzenie) rzuca w pętli
+  `seedActualsFromLastSession` wewnątrz transakcji `setActiveWorkout`: treningu nie da się uruchomić,
+  a edycja (`getWorkoutExercisesForEdit`) też rzuca. Z kolei `deserializePerformanceSnapshot` w
+  `getWorkoutHistoryDetails` nie łapie niczego — jeden uszkodzony wpis kończy się alertem i powrotem z ekranu
+  szczegółów. Poprawka: walidacja kształtu (`Array.isArray(parsed?.exercises)`) + `null`/pusta lista
+  i `logger.error`; testy dopisać obok istniejących „corrupt snapshot” w `workoutService.test.ts`.
+  Wiąże się z regułą „odczyt wersji snapshotu nie sprawdza” (`DECISIONS.md`).
 
 ## Reszta / drobne
 
@@ -162,6 +165,15 @@ Już śledzone wyżej/niżej: N+1 (D11), PR detection, multi-measurement.
 
 - **D1–D7, D15** — zamknięte 2026-08-11 w M1.15 (`9fae822`). Szczegóły w
   `docs/private/fable-review/audyt-techniczny.md`.
+- **D9** — brak testów rdzenia `workoutService` (snapshot round-trip, `seedActualsFromLastSession`, autosave
+  UPSERT + diff-prune) i migracji. `__tests__/services/workoutService.test.ts` istnieje, ale na mockach pokrywa
+  tylko wygasanie sesji, tydzień i szczegóły historii. Plan w `docs/private/fable-review/strategia-testow.md`
+  (SQLite in-memory przez better-sqlite3). Od 2026-12-09 (PR #10) adapter `__tests__/helpers/testDb.ts`
+  istnieje; testy migracji są od 2026-12-09 (PR #12, `__tests__/database/database.test.ts`) — brakuje
+  testów `workoutService`.
+  **Zamknięte 2026-12-10 (PR #14):** blok „WorkoutService on a real SQLite database” w
+  `workoutService.test.ts` — prefill, niezmienność historii, autozapis, nakładka edycji (23 testy,
+  16/16 mutacji wykrytych). Atomowość finiszu i zapisu planu zostaje w M1.17 (krok 6).
 - **D13** — polska odmiana liczebników („2 treningów"); wzorzec istnieje w `WorkoutCard.getExerciseLabel`, wynieść jako `utils/plural.ts`.
   **Zamknięte 2026-11-02 (0.6.5):** `utils/plural.ts` (`polishPlural`) + test; użyte w Historii, Moim Treningu („serie”),
   szczegółach gotowca i obu kartach treningów (stary `getExerciseLabel` mylił się dla 22–24).
