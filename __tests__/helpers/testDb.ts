@@ -23,17 +23,22 @@ const toRunResult = (info: Database.RunResult) => ({
 // The native addon receives SqliteError once per process (`addon.isInitialized`),
 // so in every later test file of the same Jest worker it extends another file's
 // Error and fails `instanceof Error` / `expect.any(Error)`.
+export const toLocalError = (error: unknown): unknown => {
+  if (error instanceof Error) return error;
+  const { name, message, code } = error as {
+    name: string;
+    message: string;
+    code?: unknown;
+  };
+  const local = Object.assign(new Error(message), { name, cause: error });
+  return code === undefined ? local : Object.assign(local, { code });
+};
+
 const sqlite = <T>(call: () => T): T => {
   try {
     return call();
   } catch (error) {
-    if (error instanceof Error) throw error;
-    const { name, message, code } = error as {
-      name: string;
-      message: string;
-      code?: string;
-    };
-    throw Object.assign(new Error(message), { name, code, cause: error });
+    throw toLocalError(error);
   }
 };
 
