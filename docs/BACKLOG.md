@@ -23,6 +23,11 @@
   Wiąże się z regułą „odczyt wersji snapshotu nie sprawdza” (`DECISIONS.md`). Luka w szczegółach historii
   jest w testach jako `test.failing` („an entry with a corrupt snapshot still opens, with no exercises”) —
   po poprawce zamienić na `test`.
+- **Postęp ćwiczeń: `||` na liczbach i rekord 0 kg** (2026-12-10, `/code-review` przy PR #17).
+  `_saveProgressInTx` liczy `actualWeight || 0` i `(actualReps || 0) * (actualWeight || 0)` wbrew regule
+  „`??` nie `||`” — dziś wynik ten sam, bo fallback to 0. Pierwsza sesja ćwiczenia bez ciężaru (np. pompki)
+  dostaje `personal_record = 1` przy `max_weight = 0`. Do decyzji: rekord tylko przy `maxWeight > 0`.
+  Testy treści `exercise_progress` są w bloku „finishing is all-or-nothing” w `workoutService.test.ts`.
 
 ## Reszta / drobne
 
@@ -176,6 +181,8 @@ Już śledzone wyżej/niżej: N+1 (D11), PR detection, multi-measurement.
   **Zamknięte 2026-12-10 (PR #14):** blok „WorkoutService on a real SQLite database” w
   `workoutService.test.ts` — prefill, niezmienność historii, autozapis, nakładka edycji (23 testy,
   16/16 mutacji wykrytych). Atomowość finiszu i zapisu planu zostaje w M1.17 (krok 6).
+  **Atomowość zamknięta 2026-12-10 (PR #17):** finisz i zapis planu na `createTestDb()` (10 testów,
+  9/9 mutacji wykrytych).
 - **D13** — polska odmiana liczebników („2 treningów"); wzorzec istnieje w `WorkoutCard.getExerciseLabel`, wynieść jako `utils/plural.ts`.
   **Zamknięte 2026-11-02 (0.6.5):** `utils/plural.ts` (`polishPlural`) + test; użyte w Historii, Moim Treningu („serie”),
   szczegółach gotowca i obu kartach treningów (stary `getExerciseLabel` mylił się dla 22–24).
