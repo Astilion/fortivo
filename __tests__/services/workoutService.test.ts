@@ -621,6 +621,24 @@ describe('WorkoutService on a real SQLite database', () => {
         actualWeight: 100,
       });
     });
+
+    // Known gap, docs/BACKLOG.md: „Odczyt snapshotu `performance_data` nie znosi
+    // uszkodzeń”. Once getWorkoutHistoryDetails falls back, this starts passing
+    // and Jest fails it — then change test.failing to test.
+    test.failing(
+      'an entry with a corrupt snapshot still opens, with no exercises',
+      async () => {
+        const id = await createPlannedWorkout(workoutService, 'FBW A', [
+          ['ex_squat', [{ weight: 60 }]],
+        ]);
+        insertHistory(t, 'wh_1', id, '2026-09-10T18:00:00.000Z', 'not json');
+
+        const details = await workoutService.getWorkoutHistoryDetails('wh_1');
+
+        expect(details.workoutName).toBe('FBW A');
+        expect(details.exercises).toEqual([]);
+      },
+    );
   });
 
   describe('autosave of the active workout (saveActiveWorkoutSnapshot)', () => {
