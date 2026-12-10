@@ -73,6 +73,8 @@ i refactor. CI zrobione 2026-12-03. Pozycje długu: `BACKLOG.md`.
   fresh install, idempotencja, atomowość kroku, upgrade z danymi (zrobione 2026-12-09)
 - siatka testowa na tym samym adapterze zamiast mocków — rdzeń `workoutService` (smart
   prefill, niemutowalność historii, autosave), regresje atomowości finiszu i zapisu planu
+  \+ (2026-12-10, uwaga 7 z review PR #14) na prawdziwej bazie: treść `exercise_progress`
+  po finiszu (w tym `workout_name`) oraz błąd zapisu → `ServiceError` z polskim komunikatem.
 - ✅ CI: lint + typecheck + testy na każdy PR i push na `main` (zrobione 2026-12-03)
 - stabilne ID w `saveWorkoutExercises` (UPSERT + diff-prune zamiast DELETE + reinsert)
   — zdejmuje guard blokujący edycję aktywnego treningu i jest **warunkiem wstępnym
