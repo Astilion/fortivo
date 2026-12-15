@@ -30,4 +30,19 @@ describe('localDateString', () => {
   test('zero-pads single-digit month and day', () => {
     expect(localDateString(new Date(2026, 0, 5))).toBe('2026-01-05');
   });
+
+  test('keeps the last moment of the year in the old year', () => {
+    expect(localDateString(new Date(2026, 11, 31, 23, 59, 59, 999))).toBe(
+      '2026-12-31',
+    );
+  });
+
+  test('defaults to the current local moment', () => {
+    jest.useFakeTimers({ now: new Date(2027, 0, 1, 0, 15) });
+    try {
+      expect(localDateString()).toBe('2027-01-01');
+    } finally {
+      jest.useRealTimers();
+    }
+  });
 });
