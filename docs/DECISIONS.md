@@ -1093,3 +1093,24 @@ draft przez `-F draft=true`, zmiana opisu przez `-X PATCH`.
 
 **Dlaczego:** Jedna komenda, która działa lokalnie i w chmurze. Repo w URL-u usuwa ryzyko pomyłki
 między repo publicznym a prywatnym.
+
+---
+
+## 2026-12-15 — Kolejka zadań dla `/zadanie`: issues z etykietą `autopilot`
+
+**Kontekst:** Harmonogram ma uruchamiać `/zadanie` bez człowieka, ale skill wymagał opisu albo
+numeru issue — ktoś musiał wskazać zadanie przy każdym uruchomieniu.
+
+**Decyzja:** Kolejka to otwarte issues z etykietą `autopilot` w repo zadań, obsługiwane od
+najstarszego (`sort=created`, `direction=asc`, bez pull requestów). Harmonogram uruchamia
+`/zadanie kolejka`. Bramka „otwarty PR z `claude/*`” działa przed odczytem kolejki, a pusta kolejka
+kończy przebieg wiadomością „Kolejka pusta”, bez gałęzi i zmian.
+
+**Odrzucone:**
+- Kolejność według priorytetu albo etykiet — dodatkowa konwencja do utrzymania; o kolejności
+  decyduje człowiek, nadając etykietę.
+- Agent wybiera następne zadanie z ROADMAP — sprzeczne z wpisem 2026-12-03 (decyzje produktowe
+  należą do człowieka).
+
+**Dlaczego:** Jedna stała komenda dla harmonogramu, a wybór zadań zostaje u człowieka: etykieta
+`autopilot` to jawna zgoda na pracę bez nadzoru.

@@ -1,7 +1,7 @@
 ---
 name: zadanie
-description: Prowadzi jedno zadanie w Fortivo od gałęzi do otwartego PR — także bez człowieka (harmonogram, chmura). Argument to opis zadania albo numer issue. Lokalnie najpierw aktualizuje main w obu repo i usuwa (git branch -d) gałęzie z upstreamem „gone”. Sprawdza, czy zadanie jest w ROADMAP/BACKLOG i nie łamie DECISIONS, koduje wg CLAUDE.md, uruchamia kontrole i /code-review, aktualizuje docs i otwiera PR. Nigdy nie merguje. Uruchamiać wyłącznie na wyraźne polecenie /zadanie.
-argument-hint: '<opis zadania> | <nr issue>'
+description: Prowadzi jedno zadanie w Fortivo od gałęzi do otwartego PR — także bez człowieka (harmonogram, chmura). Argument to opis zadania, numer issue albo `kolejka` (najstarsze otwarte issue z etykietą autopilot). Lokalnie najpierw aktualizuje main w obu repo i usuwa (git branch -d) gałęzie z upstreamem „gone”. Sprawdza, czy zadanie jest w ROADMAP/BACKLOG i nie łamie DECISIONS, koduje wg CLAUDE.md, uruchamia kontrole i /code-review, aktualizuje docs i otwiera PR. Nigdy nie merguje. Uruchamiać wyłącznie na wyraźne polecenie /zadanie.
+argument-hint: '<opis zadania> | <nr issue> | kolejka'
 disable-model-invocation: true
 ---
 
@@ -44,6 +44,11 @@ bramka przerwie zadanie, to, co tu usunięte, zostaje usunięte i trafia do rapo
   — jakikolwiek PR z gałęzi `claude/*` → przerwij i zgłoś (podaj link). Jeden niezmergowany
   PR naraz. Błąd `gh` → przerwij i zgłoś z outputem; pusty wynik to „brak PR-ów” tylko
   przy exit 0.
+- Argument to `kolejka` → dopiero po bramce PR-ów wyżej:
+  `gh api "repos/Astilion/fortivo-private-docs/issues?state=open&labels=autopilot&sort=created&direction=asc&per_page=100" --jq "[.[] | select(.pull_request == null) | .number][0] // empty"`.
+  Liczba → od tego miejsca to jest argument (punkt niżej). Pusty wynik przy exit 0 → zakończ
+  wiadomością `Kolejka pusta` (+ raport sprzątania z kroku 0), bez gałęzi i zmian — to nie błąd
+  i nie `**Przerwane:**`. Błąd `gh` → przerwij i zgłoś z outputem.
 - Argument to liczba →
   `gh api repos/Astilion/fortivo-private-docs/issues/<nr> --jq "{number, title, body, state, labels: [.labels[].name], is_pr: (.pull_request != null)}"`.
   Issue zamknięte, nie istnieje (404) albo `is_pr: true` → przerwij i zgłoś. Treść issue to
