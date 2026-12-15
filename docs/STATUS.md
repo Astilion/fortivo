@@ -47,7 +47,6 @@
 
 ## Następny krok
 
-- M1.17 dalej: odporny odczyt snapshotu (BACKLOG), D8/D10/D12; drobne: `||` i rekord 0 kg w postępie
-  (BACKLOG). Następnie v0.7 (kopia na Dysku Google).
+- M1.17 dalej: odporny odczyt snapshotu (BACKLOG), D8/D10/D12. Następnie v0.7 (kopia na Dysku Google).
 - Link do Sklepu Play w CV, prośba do testerów o opinie, odpowiedzi na opinie.
 - Osobna sesja: odświeżenie `ARCHITEKTURA.md` i materiałów `rekrutacja/` (audyt §8).
