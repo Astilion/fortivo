@@ -31,6 +31,13 @@
   „`??` nie `||`” — dziś wynik ten sam, bo fallback to 0. Poprawić przy najbliższej zmianie
   `_saveProgressInTx`. Testy treści `exercise_progress` są w bloku „finishing is all-or-nothing”
   w `workoutService.test.ts`.
+- **Liczniki: `count || 0`** (2026-12-15, `/code-review` przy PR #22). `workoutService` (4 metody liczące,
+  m.in. `getWorkoutsThisWeek`) i `exerciseService.countWorkoutsUsingExercise` zwracają `result?.count || 0`
+  wbrew regule „`??` nie `||`” — dziś wynik ten sam (`0 || 0`). Poprawić przy najbliższej zmianie tych metod.
+- **Okno „ten tydzień” bez testu na poziomie serwisu** (2026-12-15, `/code-review` przy PR #22).
+  `getWeekStart` ma testy (`__tests__/utils/days.test.ts`), ale koniec okna (`setDate(+7)`) w
+  `getWorkoutsThisWeek` i `getCompletedWorkoutsThisWeek` nie. Test na `createTestDb()`: wpis w historii tuż
+  przed i tuż po granicy tygodnia, także w tygodniu ze zmianą czasu. Wiąże się z „Niedzielny ptaszek znika” (#8).
 - **`gh pr` w `/koniec` i `CLAUDE.md` nie działa w chmurze** (2026-12-15). Skill `/koniec`
   (`gh pr create --fill`) i reguła w „Git & commits” (`gh pr view --json state`) idą przez GraphQL,
   który w sesjach Claude Code w chmurze zwraca 403. Lokalnie działają. Zamiennik: `gh api` (REST).

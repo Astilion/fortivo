@@ -1114,3 +1114,23 @@ kończy przebieg wiadomością „Kolejka pusta”, bez gałęzi i zmian.
 
 **Dlaczego:** Jedna stała komenda dla harmonogramu, a wybór zadań zostaje u człowieka: etykieta
 `autopilot` to jawna zgoda na pracę bez nadzoru.
+
+## 2026-12-15 — Suita testów przypięta do strefy `Europe/Warsaw`
+
+**Kontekst:** Testy dat lokalnych (`getWeekStart`, `localDateString`) asercjonują lokalne składowe
+daty. Runner CI (`ubuntu-latest`) biegnie w UTC, gdzie czas lokalny = UTC: implementacja licząca
+w UTC albo cofająca się blokami 24 h przez zmianę czasu przechodzi testy. Sprawdzone mutacją
+przy PR #22 — test DST był zielony w UTC, czerwony w `Europe/Warsaw`.
+
+**Decyzja:** `globalSetup` w konfiguracji jest (`__tests__/helpers/globalSetup.ts`) ustawia
+`process.env.TZ = 'Europe/Warsaw'` przed startem workerów — każdy przebieg (CI, lokalnie, `--runInBand`)
+liczy w strefie użytkowników aplikacji.
+
+**Odrzucone:**
+- `TZ` w kroku testów w `ci.yml` — lokalny przebieg na innej maszynie liczyłby inaczej niż CI.
+- Ustawianie `TZ` w pojedynczym pliku testów — kruche: zmiana w trakcie przebiegu zależy od tego, jak jest
+  dzieli pliki między workery.
+- Bez przypinania — testy DST i „po północy” w CI byłyby dekoracją.
+
+**Dlaczego:** Błędy dat w Fortivo (D3) brały się z rozjazdu UTC vs czas lokalny w Polsce; test, który
+tego rozjazdu nie widzi w CI, nie pilnuje niczego.
