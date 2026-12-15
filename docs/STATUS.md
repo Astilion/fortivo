@@ -6,7 +6,7 @@
 
 - **Porządki w narzędziach testowych** (PR #20): `jest-expo` w `devDependencies`, `jest` jawnie,
   bez deprecated `@testing-library/jest-native`; `npm run test:coverage` liczy pokrycie tylko
-  z `services/`, `database/`, `store/`, `utils/`. 151/151 testów.
+  z `services/`, `database/`, `store/`, `utils/`, `hooks/` (42,4% linii). 151/151 testów.
 - **`/zadanie` przez REST GitHuba** (PR #18): `gh api` zamiast `gh pr`/`gh issue` (w chmurze GraphQL
   daje 403), issue z repo zadań, krok 0 pomijany w chmurze (wykrywanej przez `test -L`).
 - **Testy atomowości finiszu i zapisu planu** (PR #17): na `createTestDb()` — błąd w środku finiszu

@@ -36,7 +36,6 @@
   który w sesjach Claude Code w chmurze zwraca 403. Lokalnie działają. Zamiennik: `gh api` (REST).
 - Reszta **D6** — pełne przejście loaderów na `useAsyncLoader`.
 - Reszta **D14** — drobne.
-- `jest-expo` wciąż w `dependencies`.
 - Import/restore danych — domyka pętlę bezpieczeństwa; zaplanowane w v0.7 razem z automatyczną kopią
   na Google Drive użytkownika (`DECISIONS.md`, 2026-12-02).
 - `originalError` → `cause` w `ServiceError`. Od 0.6.1 obsłużone błędy docierają do Sentry
@@ -192,6 +191,9 @@ Już śledzone wyżej/niżej: N+1 (D11), PR detection, multi-measurement.
 - **D13** — polska odmiana liczebników („2 treningów"); wzorzec istnieje w `WorkoutCard.getExerciseLabel`, wynieść jako `utils/plural.ts`.
   **Zamknięte 2026-11-02 (0.6.5):** `utils/plural.ts` (`polishPlural`) + test; użyte w Historii, Moim Treningu („serie”),
   szczegółach gotowca i obu kartach treningów (stary `getExerciseLabel` mylił się dla 22–24).
+- `jest-expo` wciąż w `dependencies`.
+  **Zamknięte 2026-12-15 (PR #20):** `jest-expo` w `devDependencies`, `jest` zadeklarowany jawnie,
+  usunięty `@testing-library/jest-native`.
 - **Nieużywane zależności `react-hook-form`, `date-fns`** — **zamknięte 2026-06-10** (`d1f2de1`), obie usunięte
   z `package.json`.
 - **`exerciseStore` — read errors przez `error.message` zamiast `userMessage`** — **zamknięte** (stwierdzone
