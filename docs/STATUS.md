@@ -1,9 +1,12 @@
 # Status — 2026-12-15
 
-**Wersja:** 0.6.9 (produkcja) · **Migracja bazy:** v10 · **main:** c6966cd
+**Wersja:** 0.6.9 (produkcja) · **Migracja bazy:** v10 · **main:** 5de313a
 
 ## Zrobione ostatnio
 
+- **Porządki w narzędziach testowych** (PR #20): `jest-expo` w `devDependencies`, `jest` jawnie,
+  bez deprecated `@testing-library/jest-native`; `npm run test:coverage` liczy pokrycie tylko
+  z `services/`, `database/`, `store/`, `utils/`. 151/151 testów.
 - **`/zadanie` przez REST GitHuba** (PR #18): `gh api` zamiast `gh pr`/`gh issue` (w chmurze GraphQL
   daje 403), issue z repo zadań, krok 0 pomijany w chmurze (wykrywanej przez `test -L`).
 - **Testy atomowości finiszu i zapisu planu** (PR #17): na `createTestDb()` — błąd w środku finiszu
@@ -47,6 +50,6 @@
 
 ## Następny krok
 
-- M1.17 dalej: odporny odczyt snapshotu (BACKLOG), D8/D10/D12. Następnie v0.7 (kopia na Dysku Google).
+- M1.17 dalej: kroki 1–2 testów (utils, reducery store'ów), odporny odczyt snapshotu (BACKLOG), D8/D10/D12. Następnie v0.7 (kopia na Dysku Google).
 - Link do Sklepu Play w CV, prośba do testerów o opinie, odpowiedzi na opinie.
 - Osobna sesja: odświeżenie `ARCHITEKTURA.md` i materiałów `rekrutacja/` (audyt §8).
