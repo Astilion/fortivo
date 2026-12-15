@@ -30,10 +30,46 @@ import * as SQLite from 'expo-sqlite';
 
 export type StaleWorkoutOutcome = 'archived' | 'cleared';
 
+type SnapshotRead =
+  | { ok: true; snapshot: PerformanceSnapshot }
+  | { ok: false; reason: string };
+
 export const hasCompletedSets = (exercises: WorkoutExerciseWithSets[]) =>
   exercises.some((ex) => ex.sets.some((s) => s.completed));
 
 const toDisplayDuration = (minutes: number) => (minutes < 0 ? null : minutes);
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null;
+
+// Checks the shape only as deep as the readers iterate; field types and
+// `version` are trusted (DECISIONS 2026-06-05). Reasons are fixed strings so
+// nothing from the user's data reaches the log.
+const parsePerformanceSnapshot = (json: string): SnapshotRead => {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(json);
+  } catch {
+    return { ok: false, reason: 'invalid JSON' };
+  }
+
+  if (!isRecord(parsed) || !Array.isArray(parsed.exercises)) {
+    return { ok: false, reason: 'exercises is not an array' };
+  }
+  for (const exercise of parsed.exercises) {
+    if (!isRecord(exercise)) {
+      return { ok: false, reason: 'exercise is not an object' };
+    }
+    if (!Array.isArray(exercise.sets)) {
+      return { ok: false, reason: 'sets is not an array' };
+    }
+    if (!exercise.sets.every(isRecord)) {
+      return { ok: false, reason: 'set is not an object' };
+    }
+  }
+
+  return { ok: true, snapshot: parsed as unknown as PerformanceSnapshot };
+};
 
 export class WorkoutService {
   private db: SQLite.SQLiteDatabase;
@@ -370,23 +406,32 @@ export class WorkoutService {
   private async getLatestPerformanceSnapshot(
     workoutId: string,
   ): Promise<PerformanceSnapshot | null> {
-    const row = await this.db.getFirstAsync<{ performance_data: string }>(
-      `SELECT performance_data FROM workout_history
+    const row = await this.db.getFirstAsync<{
+      id: string;
+      performance_data: string;
+    }>(
+      `SELECT id, performance_data FROM workout_history
        WHERE workout_id = ? AND performance_data IS NOT NULL
        ORDER BY completed_at DESC LIMIT 1`,
       [workoutId],
     );
     if (!row) return null;
 
-    try {
-      return JSON.parse(row.performance_data) as PerformanceSnapshot;
-    } catch (error) {
-      logger.error(
-        'WorkoutService.getLatestPerformanceSnapshot parse failed',
-        error,
-      );
-      return null;
-    }
+    return this.readPerformanceSnapshot(row.id, row.performance_data);
+  }
+
+  private readPerformanceSnapshot(
+    historyId: string,
+    json: string,
+  ): PerformanceSnapshot | null {
+    const result = parsePerformanceSnapshot(json);
+    if (result.ok) return result.snapshot;
+
+    logger.error(
+      'WorkoutService.readPerformanceSnapshot failed',
+      new Error(`${historyId}: ${result.reason}`),
+    );
+    return null;
   }
 
   // Prefill workout_sets.actual_* from the most recent finished session's frozen
@@ -774,10 +819,15 @@ export class WorkoutService {
 
     let exercises: WorkoutExerciseWithSets[];
     if (historyRow.performance_data) {
-      exercises = this.deserializePerformanceSnapshot(
+      // A corrupt snapshot shows an empty entry, not the live plan: the live
+      // tables hold today's plan, not what was done in this session.
+      const snapshot = this.readPerformanceSnapshot(
+        historyRow.id,
         historyRow.performance_data,
-        historyRow.completed_at,
       );
+      exercises = snapshot
+        ? this.snapshotToExercises(snapshot, historyRow.completed_at)
+        : [];
     } else if (historyRow.workout_id) {
       // Legacy: entries from before v8 have no snapshot — read live tables.
       exercises = await this.getWorkoutExercises(historyRow.workout_id);
@@ -816,12 +866,10 @@ export class WorkoutService {
     };
   }
 
-  private deserializePerformanceSnapshot(
-    json: string,
+  private snapshotToExercises(
+    snapshot: PerformanceSnapshot,
     completedAt: string,
   ): WorkoutExerciseWithSets[] {
-    const snapshot = JSON.parse(json) as PerformanceSnapshot;
-
     return snapshot.exercises.map((ex, exIndex) => {
       // History render only touches id/name/measurementType; rest is stubbed.
       const exercise: Exercise = {
