@@ -31,6 +31,9 @@
 
 ## Reszta / drobne
 
+- **`gh pr` w `/koniec` i `CLAUDE.md` nie działa w chmurze** (2026-12-15). Skill `/koniec`
+  (`gh pr create --fill`) i reguła w „Git & commits” (`gh pr view --json state`) idą przez GraphQL,
+  który w sesjach Claude Code w chmurze zwraca 403. Lokalnie działają. Zamiennik: `gh api` (REST).
 - Reszta **D6** — pełne przejście loaderów na `useAsyncLoader`.
 - Reszta **D14** — drobne.
 - `jest-expo` wciąż w `dependencies`.

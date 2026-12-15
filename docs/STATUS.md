@@ -1,9 +1,11 @@
-# Status — 2026-12-10
+# Status — 2026-12-15
 
-**Wersja:** 0.6.9 (produkcja) · **Migracja bazy:** v10 · **main:** 64b460c
+**Wersja:** 0.6.9 (produkcja) · **Migracja bazy:** v10 · **main:** c6966cd
 
 ## Zrobione ostatnio
 
+- **`/zadanie` przez REST GitHuba** (PR #18): `gh api` zamiast `gh pr`/`gh issue` (w chmurze GraphQL
+  daje 403), issue z repo zadań, krok 0 pomijany w chmurze (wykrywanej przez `test -L`).
 - **Testy atomowości finiszu i zapisu planu** (PR #17): na `createTestDb()` — błąd w środku finiszu
   (trigger `RAISE(ABORT)` albo złe dane) → zero historii i postępu, trening dalej aktywny, ponowna próba
   bez duplikatu; to samo dla dni planu (CHECK, FK). Do tego treść `exercise_progress` (`workout_name`,
