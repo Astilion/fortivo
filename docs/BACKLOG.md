@@ -23,11 +23,11 @@
   Wiąże się z regułą „odczyt wersji snapshotu nie sprawdza” (`DECISIONS.md`). Luka w szczegółach historii
   jest w testach jako `test.failing` („an entry with a corrupt snapshot still opens, with no exercises”) —
   po poprawce zamienić na `test`.
-- **Postęp ćwiczeń: `||` na liczbach i rekord 0 kg** (2026-12-10, `/code-review` przy PR #17).
+- **Postęp ćwiczeń: `||` na liczbach** (2026-12-10, `/code-review` przy PR #17). Drobne.
   `_saveProgressInTx` liczy `actualWeight || 0` i `(actualReps || 0) * (actualWeight || 0)` wbrew regule
-  „`??` nie `||`” — dziś wynik ten sam, bo fallback to 0. Pierwsza sesja ćwiczenia bez ciężaru (np. pompki)
-  dostaje `personal_record = 1` przy `max_weight = 0`. Do decyzji: rekord tylko przy `maxWeight > 0`.
-  Testy treści `exercise_progress` są w bloku „finishing is all-or-nothing” w `workoutService.test.ts`.
+  „`??` nie `||`” — dziś wynik ten sam, bo fallback to 0. Poprawić przy najbliższej zmianie
+  `_saveProgressInTx`. Testy treści `exercise_progress` są w bloku „finishing is all-or-nothing”
+  w `workoutService.test.ts`.
 
 ## Reszta / drobne
 
@@ -158,6 +158,9 @@ Już śledzone wyżej/niżej: N+1 (D11), PR detection, multi-measurement.
 ## Zaparkowane z handoffu v0.6
 
 - PR detection rewrite (per rep-range, jeden PR/sesja, heaviest-single; E1RM → premium).
+  - Rekord 0 kg (2026-12-10, `/code-review` przy PR #17): pierwsza sesja ćwiczenia bez ciężaru
+    (np. pompki) dostaje w `_saveProgressInTx` `personal_record = 1` przy `max_weight = 0`. Zachowanie
+    rozstrzygamy przy przepisywaniu detekcji (kandydat: rekord tylko przy `maxWeight > 0`).
 - Measurement-type UI logic (hide/show weight/RPE/tempo per typ ćwiczenia).
 - Multi-measurement rendering + wykresy.
 - Backfill `workout_name` w starych `exercise_progress` (zostawione null by design).
