@@ -23,14 +23,14 @@
   Wiąże się z regułą „odczyt wersji snapshotu nie sprawdza” (`DECISIONS.md`). Luka w szczegółach historii
   jest w testach jako `test.failing` („an entry with a corrupt snapshot still opens, with no exercises”) —
   po poprawce zamienić na `test`.
-- **Postęp ćwiczeń: `||` na liczbach** (2026-12-10, `/code-review` przy PR #17). Drobne.
+
+## Reszta / drobne
+
+- **Postęp ćwiczeń: `||` na liczbach** (2026-12-10, `/code-review` przy PR #17).
   `_saveProgressInTx` liczy `actualWeight || 0` i `(actualReps || 0) * (actualWeight || 0)` wbrew regule
   „`??` nie `||`” — dziś wynik ten sam, bo fallback to 0. Poprawić przy najbliższej zmianie
   `_saveProgressInTx`. Testy treści `exercise_progress` są w bloku „finishing is all-or-nothing”
   w `workoutService.test.ts`.
-
-## Reszta / drobne
-
 - **`gh pr` w `/koniec` i `CLAUDE.md` nie działa w chmurze** (2026-12-15). Skill `/koniec`
   (`gh pr create --fill`) i reguła w „Git & commits” (`gh pr view --json state`) idą przez GraphQL,
   który w sesjach Claude Code w chmurze zwraca 403. Lokalnie działają. Zamiennik: `gh api` (REST).
