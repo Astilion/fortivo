@@ -1,9 +1,13 @@
 # Status — 2026-12-15
 
-**Wersja:** 0.6.9 (produkcja) · **Migracja bazy:** v10 · **main:** 88606fd
+**Wersja:** 0.6.9 (produkcja) · **Migracja bazy:** v10 · **main:** 289c0d3
 
 ## Zrobione ostatnio
 
+- **Testy reducerów store'ów** (PR #23): `activeWorkoutStore` i `workoutStore` — co najmniej jeden test na każdą
+  akcję. Brak mutacji sprawdzany głębokim zamrożeniem danych wejściowych (`__tests__/helpers/deepFreeze.ts`).
+  16/17 mutacji wykrytych; jedyna, która przeżyła, jest równoważna. Wyszło, że `addSet` w szkicu gubi czas
+  i dystans (BACKLOG, `test.failing`). 205/205 testów.
 - **Testy `getWeekStart`** (PR #22): każdy `weekStartsOn` 0–6, granice tygodnia, miesiąca, roku i zmiany
   czasu; `localDateString` — koniec roku i domyślny argument. Suita przypięta do `Europe/Warsaw`
   (`globalSetup`), bo w UTC-owym CI testy czasu lokalnego nie mogły się wywrócić. 174/174 testów.
@@ -55,6 +59,6 @@
 
 ## Następny krok
 
-- M1.17 dalej: krok 2 testów (reducery store'ów), odporny odczyt snapshotu (BACKLOG), D8/D10/D12. Następnie v0.7 (kopia na Dysku Google).
+- M1.17 dalej: odporny odczyt snapshotu (BACKLOG), D8/D10/D12. Następnie v0.7 (kopia na Dysku Google).
 - Link do Sklepu Play w CV, prośba do testerów o opinie, odpowiedzi na opinie.
 - Osobna sesja: odświeżenie `ARCHITEKTURA.md` i materiałów `rekrutacja/` (audyt §8).
