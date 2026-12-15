@@ -69,6 +69,7 @@
   },
   "jest": {
     "preset": "jest-expo",
+    "globalSetup": "<rootDir>/__tests__/helpers/globalSetup.ts",
     "testPathIgnorePatterns": [
       "/node_modules/",
       "/__tests__/helpers/"
