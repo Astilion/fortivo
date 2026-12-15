@@ -4,6 +4,12 @@
 
 ## Zrobione ostatnio
 
+- **Odporny odczyt snapshotu `performance_data`** (PR #24): jedna walidacja kształtu (`parsePerformanceSnapshot`,
+  do poziomu tablic i obiektów, bez `version`) dla prefillu przy starcie, nakładki w edycji i szczegółów
+  historii. Uszkodzony snapshot = brak snapshotu: trening startuje z planu, edycja otwiera plan, wpis
+  historii otwiera się bez ćwiczeń; `logger.error` z id wpisu i powodem, bez treści JSON-a. 205 → 221 testów
+  (16 nowych, `test.failing` → `test`). Mutacje: bez walidacji kształtu — 15 czerwonych; tylko
+  `Array.isArray(exercises)` — 8 czerwonych.
 - **Testy reducerów store'ów** (PR #23): `activeWorkoutStore` i `workoutStore` — co najmniej jeden test na każdą
   akcję. Brak mutacji sprawdzany głębokim zamrożeniem danych wejściowych (`__tests__/helpers/deepFreeze.ts`).
   16/17 mutacji wykrytych; jedyna, która przeżyła, jest równoważna. Wyszło, że `addSet` w szkicu gubi czas
@@ -59,6 +65,6 @@
 
 ## Następny krok
 
-- M1.17 dalej: odporny odczyt snapshotu (BACKLOG), D8/D10/D12. Następnie v0.7 (kopia na Dysku Google).
+- M1.17 dalej: D8/D10/D12. Następnie v0.7 (kopia na Dysku Google).
 - Link do Sklepu Play w CV, prośba do testerów o opinie, odpowiedzi na opinie.
 - Osobna sesja: odświeżenie `ARCHITEKTURA.md` i materiałów `rekrutacja/` (audyt §8).
