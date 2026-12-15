@@ -4,6 +4,8 @@
 
 ## Zrobione ostatnio
 
+- **`/zadanie kolejka`** (PR #21): skill bierze najstarsze otwarte issue z etykietą `autopilot`
+  z repo zadań; pusta kolejka = „Kolejka pusta”, bez gałęzi. Harmonogram uruchamia `/zadanie kolejka`.
 - **Porządki w narzędziach testowych** (PR #20): `jest-expo` w `devDependencies`, `jest` jawnie,
   bez deprecated `@testing-library/jest-native`; `npm run test:coverage` liczy pokrycie tylko
   z `services/`, `database/`, `store/`, `utils/`, `hooks/` (42,4% linii). 151/151 testów.
