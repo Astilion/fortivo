@@ -1074,3 +1074,22 @@ agent zamiast kodu otwiera draft PR z planem.
 
 **Dlaczego:** Autonomia w wykonaniu, człowiek na bramkach. PR + CI to weryfikacja niezależna od agenta,
 który napisał kod.
+
+---
+
+## 2026-12-15 — GitHub w skillach wyłącznie przez REST (`gh api`)
+
+**Kontekst:** `/zadanie` ma działać także w sesjach Claude Code w chmurze. Tam GitHub GraphQL zwraca
+403, a `gh pr list`, `gh pr create`, `gh issue view` i `gh pr edit` chodzą przez GraphQL.
+
+**Decyzja:** Skille rozmawiają z GitHubem wyłącznie przez REST: `gh api repos/<owner>/<repo>/...`,
+z repo jawnie w ścieżce URL. PR: `gh api .../pulls -f title -f head -f base -F body=@<plik>`,
+draft przez `-F draft=true`, zmiana opisu przez `-X PATCH`.
+
+**Odrzucone:**
+- Dwie ścieżki (`gh pr` lokalnie, `gh api` w chmurze) — dwa warianty do utrzymania, a REST działa
+  wszędzie.
+- Repo wnioskowane z katalogu roboczego — przy dwóch repo łatwo o PR albo issue w złym miejscu.
+
+**Dlaczego:** Jedna komenda, która działa lokalnie i w chmurze. Repo w URL-u usuwa ryzyko pomyłki
+między repo publicznym a prywatnym.
