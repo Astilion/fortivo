@@ -19,6 +19,9 @@ expo-env.d.ts
 *.key
 *.mobileprovision
 
+# Jest
+coverage/
+
 # Metro
 .metro-health-check*
 

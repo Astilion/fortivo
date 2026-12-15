@@ -17,6 +17,6 @@ export default defineConfig([
     },
   },
   {
-    ignores: ['dist/*', 'expo-env.d.ts', '.expo/*'],
+    ignores: ['dist/*', 'expo-env.d.ts', '.expo/*', 'coverage/*'],
   },
 ]);
