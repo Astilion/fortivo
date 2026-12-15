@@ -1134,3 +1134,25 @@ liczy w strefie użytkowników aplikacji.
 
 **Dlaczego:** Błędy dat w Fortivo (D3) brały się z rozjazdu UTC vs czas lokalny w Polsce; test, który
 tego rozjazdu nie widzi w CI, nie pilnuje niczego.
+
+## 2026-12-15 — Uszkodzony snapshot `performance_data` = brak snapshotu
+
+**Kontekst:** Odczyt snapshotu łapał tylko błąd `JSON.parse`. Poprawny JSON o innym kształcie (np.
+`{"version":1}`) blokował start treningu (rollback transakcji `setActiveWorkout`), otwarcie edycji
+i otwarcie wpisu historii. Uzupełnia wpis 2026-06-05 („Snapshot `performance_data` ma `version: 1`,
+którego odczyt nie sprawdza”), który zostaje bez zmian.
+
+**Decyzja:** Jedna funkcja `parsePerformanceSnapshot` (`services/workoutService.ts`) sprawdza kształt do
+poziomu, którego dotykają pętle odczytu: `exercises` jest tablicą obiektów, `sets` każdego ćwiczenia jest
+tablicą obiektów. Niepoprawny snapshot traktujemy jak brak snapshotu: prefill i edycja → wartości z planu,
+szczegóły historii → wpis bez ćwiczeń. `logger.error` dostaje id wpisu i stały powód, nigdy treść JSON-a ani
+`SyntaxError` (w Hermesie niesie fragment wejścia). `version` dalej nie jest sprawdzane — zgodnie z wpisem
+2026-06-05 branch po wersji powstaje dopiero przy zmianie kształtu.
+
+**Odrzucone:**
+- Cofanie się do starszego, poprawnego snapshotu — prefill po cichu z innej sesji niż ostatnia.
+- Szczegóły historii z żywych tabel przy uszkodzonym snapshocie — pokazałyby dzisiejszy plan jako historię.
+- Walidacja typów pól liczbowych — poza poziomem pętli; luka przy bindowaniu w prefillu jest w BACKLOG.
+
+**Dlaczego:** Snapshot jest tylko podpowiedzią (prefill) albo zapisem przeszłości (historia). Jego utrata
+nie może blokować treningu, a pusty wpis jest uczciwszy niż wpis z cudzymi danymi.

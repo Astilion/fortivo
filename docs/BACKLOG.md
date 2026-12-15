@@ -12,19 +12,18 @@
 - **D10** — seed 272 ćwiczeń przy każdym boocie, bez transakcji.
 - **D11** — N+1 w `getWorkoutExercises` (do JOIN/IN).
 - **D12** — typy kłamiące na granicy serwis→UI (`WeeklyPlanDay.workout` non-null vs `null` + `as WeeklyPlan`, `{id,name} as Workout` w mailboxie).
-- **Odczyt snapshotu `performance_data` nie znosi uszkodzeń** (2026-12-10, `/code-review` przy PR #14).
-  `getLatestPerformanceSnapshot` łapie tylko błąd `JSON.parse`. Poprawny JSON bez tablicy `exercises`
-  (np. `{"version":1}` — przyszła wersja snapshotu albo częściowe uszkodzenie) rzuca w pętli
-  `seedActualsFromLastSession` wewnątrz transakcji `setActiveWorkout`: treningu nie da się uruchomić,
-  a edycja (`getWorkoutExercisesForEdit`) też rzuca. Z kolei `deserializePerformanceSnapshot` w
-  `getWorkoutHistoryDetails` nie łapie niczego — jeden uszkodzony wpis kończy się alertem i powrotem z ekranu
-  szczegółów. Poprawka: walidacja kształtu (`Array.isArray(parsed?.exercises)`) + `null`/pusta lista
-  i `logger.error`; testy dopisać obok istniejących „corrupt snapshot” w `workoutService.test.ts`.
-  Wiąże się z regułą „odczyt wersji snapshotu nie sprawdza” (`DECISIONS.md`). Luka w szczegółach historii
-  jest w testach jako `test.failing` („an entry with a corrupt snapshot still opens, with no exercises”) —
-  po poprawce zamienić na `test`.
 
 ## Reszta / drobne
+
+- **Snapshot: typy pól nie są sprawdzane przy prefillu** (2026-12-15, PR #24). `parsePerformanceSnapshot`
+  sprawdza kształt tylko do poziomu pętli (tablice i obiekty). Pole o złym typie (np. `"actualReps": "5"`)
+  przechodzi dalej: `seedActualsFromLastSession` binduje je wprost do SQLite (string trafi do kolumny
+  liczbowej, obiekt może rzucić przy bindowaniu i zablokować start treningu). Poprawka przy najbliższej
+  zmianie prefillu: przy bindowaniu brać tylko liczby (`typeof v === 'number' ? v : null`) + test na `createTestDb()`.
+- **Szczegóły historii: komunikat przy nieczytelnym snapshocie** (2026-12-15, PR #24). Uszkodzony snapshot
+  otwiera wpis z pustą listą ćwiczeń i statystykami 0, bez wyjaśnienia. Propozycja: `EmptyTabState`
+  „Nie udało się odczytać szczegółów tego treningu”. Wymaga flagi w `WorkoutHistoryDetails` (np.
+  `snapshotUnreadable`), bo pusta lista z poprawnego snapshotu to inny przypadek.
 
 - **Postęp ćwiczeń: `||` na liczbach** (2026-12-10, `/code-review` przy PR #17).
   `_saveProgressInTx` liczy `actualWeight || 0` i `(actualReps || 0) * (actualWeight || 0)` wbrew regule
@@ -201,6 +200,20 @@ Już śledzone wyżej/niżej: N+1 (D11), PR detection, multi-measurement.
   16/16 mutacji wykrytych). Atomowość finiszu i zapisu planu zostaje w M1.17 (krok 6).
   **Atomowość zamknięta 2026-12-10 (PR #17):** finisz i zapis planu na `createTestDb()` (10 testów,
   9/9 mutacji wykrytych).
+- **Odczyt snapshotu `performance_data` nie znosi uszkodzeń** (2026-12-10, `/code-review` przy PR #14).
+  `getLatestPerformanceSnapshot` łapie tylko błąd `JSON.parse`. Poprawny JSON bez tablicy `exercises`
+  (np. `{"version":1}` — przyszła wersja snapshotu albo częściowe uszkodzenie) rzuca w pętli
+  `seedActualsFromLastSession` wewnątrz transakcji `setActiveWorkout`: treningu nie da się uruchomić,
+  a edycja (`getWorkoutExercisesForEdit`) też rzuca. Z kolei `deserializePerformanceSnapshot` w
+  `getWorkoutHistoryDetails` nie łapie niczego — jeden uszkodzony wpis kończy się alertem i powrotem z ekranu
+  szczegółów. Poprawka: walidacja kształtu (`Array.isArray(parsed?.exercises)`) + `null`/pusta lista
+  i `logger.error`; testy dopisać obok istniejących „corrupt snapshot” w `workoutService.test.ts`.
+  Wiąże się z regułą „odczyt wersji snapshotu nie sprawdza” (`DECISIONS.md`). Luka w szczegółach historii
+  jest w testach jako `test.failing` („an entry with a corrupt snapshot still opens, with no exercises”) —
+  po poprawce zamienić na `test`.
+  **Zamknięte 2026-12-15 (PR #24):** jedna walidacja kształtu (`parsePerformanceSnapshot`) dla prefillu,
+  edycji i szczegółów historii; uszkodzony snapshot = brak snapshotu, bez cofania do starszego
+  (`DECISIONS.md`, 2026-12-15). 16 nowych testów, `test.failing` → `test`.
 - **D13** — polska odmiana liczebników („2 treningów"); wzorzec istnieje w `WorkoutCard.getExerciseLabel`, wynieść jako `utils/plural.ts`.
   **Zamknięte 2026-11-02 (0.6.5):** `utils/plural.ts` (`polishPlural`) + test; użyte w Historii, Moim Treningu („serie”),
   szczegółach gotowca i obu kartach treningów (stary `getExerciseLabel` mylił się dla 22–24).

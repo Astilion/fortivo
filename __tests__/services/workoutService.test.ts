@@ -382,6 +382,51 @@ const squatSnapshot = (actualWeight: number) =>
     ],
   } satisfies PerformanceSnapshot);
 
+const SECRET_NAME = 'Sekretny przysiad';
+
+const squatWithSets = (sets: unknown) =>
+  JSON.stringify({
+    version: 1,
+    exercises: [
+      {
+        exerciseId: 'ex_squat',
+        name: SECRET_NAME,
+        measurementType: 'reps',
+        sets,
+      },
+    ],
+  });
+
+const CORRUPT_SNAPSHOTS: [label: string, json: string, reason: string][] = [
+  ['no exercises', '{"version":1}', 'exercises is not an array'],
+  [
+    'exercises not an array',
+    '{"version":1,"exercises":{}}',
+    'exercises is not an array',
+  ],
+  ['sets not an array', squatWithSets(null), 'sets is not an array'],
+  [
+    'an exercise not an object',
+    '{"version":1,"exercises":[null]}',
+    'exercise is not an object',
+  ],
+  ['a set not an object', squatWithSets([null]), 'set is not an object'],
+];
+
+// JSON.stringify drops Error.message, so errors are flattened by hand.
+const loggedErrorText = () =>
+  jest
+    .mocked(logger.error)
+    .mock.calls.map(([message, error]) =>
+      [
+        message,
+        error instanceof Error
+          ? `${error.message} ${error.stack}`
+          : JSON.stringify(error),
+      ].join(' '),
+    )
+    .join('\n');
+
 const insertHistory = (
   t: TestDb,
   id: string,
@@ -572,9 +617,59 @@ describe('WorkoutService on a real SQLite database', () => {
       expect(actualsOf(liveSets(t, id)[0])).toEqual(NO_ACTUALS);
       expect((await workoutService.getActiveWorkout())?.id).toBe(id);
       expect(logger.error).toHaveBeenCalledWith(
-        'WorkoutService.getLatestPerformanceSnapshot parse failed',
-        expect.any(SyntaxError),
+        'WorkoutService.readPerformanceSnapshot failed',
+        expect.objectContaining({ message: 'wh_1: invalid JSON' }),
       );
+    });
+
+    test.each(CORRUPT_SNAPSHOTS)(
+      'a snapshot with %s falls back to planned values',
+      async (_label, performanceData, reason) => {
+        const id = await createPlannedWorkout(workoutService, 'FBW A', [
+          ['ex_squat', [{ weight: 60 }]],
+        ]);
+        insertHistory(
+          t,
+          'wh_1',
+          id,
+          '2026-09-10T18:00:00.000Z',
+          performanceData,
+        );
+
+        await workoutService.setActiveWorkout(id);
+
+        expect(actualsOf(liveSets(t, id)[0])).toEqual(NO_ACTUALS);
+        expect((await workoutService.getActiveWorkout())?.id).toBe(id);
+        expect(logger.error).toHaveBeenCalledWith(
+          'WorkoutService.readPerformanceSnapshot failed',
+          expect.objectContaining({ message: `wh_1: ${reason}` }),
+        );
+        expect(loggedErrorText()).not.toContain(SECRET_NAME);
+      },
+    );
+
+    test('a corrupt latest snapshot does not fall back to an older one', async () => {
+      const id = await createPlannedWorkout(workoutService, 'FBW A', [
+        ['ex_squat', [{ weight: 60 }]],
+      ]);
+      insertHistory(
+        t,
+        'wh_old',
+        id,
+        '2026-09-03T18:00:00.000Z',
+        squatSnapshot(100),
+      );
+      insertHistory(
+        t,
+        'wh_new',
+        id,
+        '2026-09-10T18:00:00.000Z',
+        '{"version":1}',
+      );
+
+      await workoutService.setActiveWorkout(id);
+
+      expect(actualsOf(liveSets(t, id)[0])).toEqual(NO_ACTUALS);
     });
   });
 
@@ -623,21 +718,45 @@ describe('WorkoutService on a real SQLite database', () => {
       });
     });
 
-    // Known gap, docs/BACKLOG.md: „Odczyt snapshotu `performance_data` nie znosi
-    // uszkodzeń”. Once getWorkoutHistoryDetails falls back, this starts passing
-    // and Jest fails it — then change test.failing to test.
-    test.failing(
-      'an entry with a corrupt snapshot still opens, with no exercises',
-      async () => {
+    test('an entry with a corrupt snapshot still opens, with no exercises', async () => {
+      const id = await createPlannedWorkout(workoutService, 'FBW A', [
+        ['ex_squat', [{ weight: 60 }]],
+      ]);
+      insertHistory(t, 'wh_1', id, '2026-09-10T18:00:00.000Z', 'not json');
+
+      const details = await workoutService.getWorkoutHistoryDetails('wh_1');
+
+      expect(details.workoutName).toBe('FBW A');
+      expect(details.exercises).toEqual([]);
+    });
+
+    test.each(CORRUPT_SNAPSHOTS)(
+      'an entry with a snapshot with %s opens with no exercises',
+      async (_label, performanceData, reason) => {
         const id = await createPlannedWorkout(workoutService, 'FBW A', [
           ['ex_squat', [{ weight: 60 }]],
         ]);
-        insertHistory(t, 'wh_1', id, '2026-09-10T18:00:00.000Z', 'not json');
+        insertHistory(
+          t,
+          'wh_1',
+          id,
+          '2026-09-10T18:00:00.000Z',
+          performanceData,
+        );
 
         const details = await workoutService.getWorkoutHistoryDetails('wh_1');
 
         expect(details.workoutName).toBe('FBW A');
         expect(details.exercises).toEqual([]);
+        expect(details.stats).toEqual({
+          totalVolume: 0,
+          completedSets: 0,
+          totalSets: 0,
+        });
+        expect(logger.error).toHaveBeenCalledWith(
+          'WorkoutService.readPerformanceSnapshot failed',
+          expect.objectContaining({ message: `wh_1: ${reason}` }),
+        );
       },
     );
   });
@@ -1125,5 +1244,25 @@ describe('WorkoutService on a real SQLite database', () => {
         await workoutService.getWorkoutExercises(id),
       );
     });
+
+    test.each(CORRUPT_SNAPSHOTS)(
+      'a snapshot with %s returns the plan unchanged',
+      async (_label, performanceData) => {
+        const id = await createPlannedWorkout(workoutService, 'FBW A', [
+          ['ex_squat', [{ weight: 60 }]],
+        ]);
+        insertHistory(
+          t,
+          'wh_1',
+          id,
+          '2026-09-10T18:00:00.000Z',
+          performanceData,
+        );
+
+        expect(await workoutService.getWorkoutExercisesForEdit(id)).toEqual(
+          await workoutService.getWorkoutExercises(id),
+        );
+      },
+    );
   });
 });
