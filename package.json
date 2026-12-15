@@ -80,7 +80,8 @@
       "services/**/*.ts",
       "database/**/*.ts",
       "store/**/*.ts",
-      "utils/**/*.ts"
+      "utils/**/*.ts",
+      "hooks/**/*.ts"
     ]
   },
   "private": true
