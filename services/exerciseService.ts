@@ -1,5 +1,6 @@
 import * as SQLite from 'expo-sqlite';
 import { generateId } from '../database/database';
+import { runInTransaction } from '@/database/writeLock';
 import { Exercise, ExerciseRow, FavoriteExerciseRow } from '../types/training';
 import { logger } from '@/utils/logger';
 import { ServiceError } from '@/utils/errors';
@@ -13,52 +14,62 @@ export class ExerciseService {
   }
 
   async seedExercises(exercises: Exercise[]) {
-    const stmt = await this.db.prepareAsync(
-      `INSERT INTO exercises (
-      id, name, name_en, categories, muscle_groups, instructions, equipment,
-      difficulty, measurement_type, is_custom, user_id, photo, video, created_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    ON CONFLICT(id) DO UPDATE SET
-      name = excluded.name,
-      name_en = excluded.name_en,
-      categories = excluded.categories,
-      muscle_groups = excluded.muscle_groups,
-      instructions = excluded.instructions,
-      equipment = excluded.equipment,
-      difficulty = excluded.difficulty,
-      measurement_type = excluded.measurement_type,
-      photo = excluded.photo,
-      video = excluded.video
-    WHERE is_custom = 0`,
-    );
-
     try {
-      for (const exercise of exercises) {
-        await stmt.executeAsync([
-          exercise.id,
-          exercise.name,
-          exercise.nameEN || null,
-          JSON.stringify(exercise.categories),
-          JSON.stringify(exercise.muscleGroups),
-          exercise.instructions || null,
-          exercise.equipment ? JSON.stringify(exercise.equipment) : null,
-          exercise.difficulty || null,
-          exercise.measurementType || 'reps',
-          0,
-          null,
-          exercise.photo || null,
-          exercise.video || null,
-          exercise.createdAt.toISOString(),
-        ]);
-      }
+      await runInTransaction(this.db, async () => {
+        // Prepared inside the task: a retry after reconnect runs the task again
+        // and must not reuse a statement bound to the dead connection.
+        const stmt = await this.db.prepareAsync(
+          `INSERT INTO exercises (
+          id, name, name_en, categories, muscle_groups, instructions, equipment,
+          difficulty, measurement_type, is_custom, user_id, photo, video, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(id) DO UPDATE SET
+          name = excluded.name,
+          name_en = excluded.name_en,
+          categories = excluded.categories,
+          muscle_groups = excluded.muscle_groups,
+          instructions = excluded.instructions,
+          equipment = excluded.equipment,
+          difficulty = excluded.difficulty,
+          measurement_type = excluded.measurement_type,
+          photo = excluded.photo,
+          video = excluded.video
+        WHERE is_custom = 0`,
+        );
+
+        try {
+          for (const exercise of exercises) {
+            await stmt.executeAsync([
+              exercise.id,
+              exercise.name,
+              exercise.nameEN || null,
+              JSON.stringify(exercise.categories),
+              JSON.stringify(exercise.muscleGroups),
+              exercise.instructions || null,
+              exercise.equipment ? JSON.stringify(exercise.equipment) : null,
+              exercise.difficulty || null,
+              exercise.measurementType || 'reps',
+              0,
+              null,
+              exercise.photo || null,
+              exercise.video || null,
+              exercise.createdAt.toISOString(),
+            ]);
+          }
+        } catch (error) {
+          // sqlite3_finalize repeats the failed step's error; rethrowing the
+          // original keeps a dead-connection error visible to the retry.
+          await stmt.finalizeAsync().catch(() => {});
+          throw error;
+        }
+        await stmt.finalizeAsync();
+      });
     } catch (error) {
       logger.error('ExerciseService.seedExercises failed', error);
       throw new ServiceError(
         'Nie udało się załadować biblioteki ćwiczeń',
         error,
       );
-    } finally {
-      await stmt.finalizeAsync();
     }
 
     logger.db(`Seeded/updated ${exercises.length} exercises`);
