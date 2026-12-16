@@ -1156,3 +1156,78 @@ szczegóły historii → wpis bez ćwiczeń. `logger.error` dostaje id wpisu i s
 
 **Dlaczego:** Snapshot jest tylko podpowiedzią (prefill) albo zapisem przeszłości (historia). Jego utrata
 nie może blokować treningu, a pusty wpis jest uczciwszy niż wpis z cudzymi danymi.
+
+---
+
+## 2026-12-16 — Plany wielotygodniowe wracają do roadmapy (v0.9)
+
+**Kontekst:** Przegląd roadmapy z 2026-06-12 wyciął periodyzację, deload, mnożniki i bloki treningowe
+„do jawnego popytu istniejących użytkowników”. Dziś aplikacja ma tylko plany tygodniowe (M1.12): jeden
+tydzień powtarzany bez końca, bez śladu, który tydzień cyklu trwa i co z niego zrobiono.
+
+**Decyzja:** Plany wielotygodniowe wchodzą do v0.9: cykl N tygodni, każdy tydzień może mieć inne treningi
+albo obciążenia, widok „tydzień X z N”, odhaczanie wykonanych treningów i postęp cyklu. Odhaczanie opiera
+się na powiązaniu wpisu historii z planem (`from_plan_id`), już zaplanowanym w v0.9 („zgodność z planem”).
+Rdzeń (cykl, odhaczanie, postęp) jest darmowy; automatyczna progresja, deload i mnożniki — Pro. Nowe
+tabele według reguły nowych tabel, migracja z testem upgrade'u z danymi; tabele cyklu wchodzą do eksportu
+i importu JSON od pierwszej wersji. Przed nimi M1.17 (D8, D12 — typy i ID w kodzie planów) i v0.7 (import JSON).
+
+**Odrzucone:** czekanie na „jawny popyt” — autor uznał plany wielotygodniowe za rdzeń planera, nie dodatek.
+Cały cykl za paywallem — zasada v1.0 „nic z 0.6 za paywall”, a cykl rozszerza darmowe plany tygodniowe.
+
+**Dlaczego:** Planer, który nie umie rozpisać kilku tygodni, nie pokrywa podstawowego sposobu planowania
+treningu siłowego. Powiązanie historii z planem i tak powstaje w v0.9, więc cykl dokłada głównie model
+i ekrany, nie nowy mechanizm.
+
+---
+
+## 2026-12-16 — Minimalne konto przed v1.0, bez danych treningowych w chmurze
+
+**Kontekst:** Wpis 2026-12-02 („Kopia zapasowa w v0.7…”) ustalił, że konto użytkownika i własna chmura
+powstają dopiero z panelem trenera, a v1.0 „Pro” wychodzi przed nimi. Zakup Pro byłby wtedy związany
+wyłącznie z kontem Google Play i anonimowym ID RevenueCat.
+
+**Decyzja:** Ten wpis **doprecyzowuje 2026-12-02** w części o koncie. Przed v1.0 powstaje osobne wydanie
+z minimalnym, opcjonalnym kontem Fortivo: logowanie e-mailem albo kontem Google, backend w regionie UE.
+Konto przechowuje tylko tożsamość i status Pro (RevenueCat `logIn()` przenosi zakup z anonimowego ID na
+konto). **Dane treningowe, waga i pomiary zostają na telefonie**; kopia nadal idzie na Dysk Google
+użytkownika (v0.7). Aplikacja działa bez konta jak dziś. Wymogi wydania: usuwanie konta w aplikacji
+i formularzem WWW (wymóg Google Play), polityka prywatności, Data Safety, umowa powierzenia z dostawcą
+backendu, aktualizacja `CLAUDE.md` (Sentry przestaje być jedynym kanałem wychodzącym).
+
+**Odrzucone:**
+- Tylko konto Google Play + RevenueCat — zakup przypięty do konta sklepu, nie do Fortivo; autor uznał
+  to za za słabą podstawę monetyzacji.
+- Konto razem z kopią danych w naszej chmurze przed v1.0 — dubluje kopię na Dysku z v0.7 i robi autora
+  administratorem danych o zdrowiu (art. 9 RODO); powód z wpisu 2026-12-02 nadal aktualny.
+
+**Dlaczego:** Konto bez danych treningowych daje trwałą tożsamość kupującego (restore, przyszły iOS, panel
+trenera) przy kosztach formalnych zwykłych danych osobowych, a nie danych szczególnej kategorii.
+
+---
+
+## 2026-12-16 — Wizualizacje ćwiczeń z plików w aplikacji: mapa mięśni + rysunki Everkinetic
+
+**Kontekst:** Opinie z listopada (początkujący porównujący z Hevy): miniatura ćwiczenia i modal z ruchem
+i zaznaczonymi mięśniami w aktywnym treningu, na liście i przy dodawaniu ćwiczenia. Budżet: zero albo
+blisko zera.
+
+**Decyzja:** v0.8, funkcja darmowa. Dwie warstwy:
+- **Mapa mięśni dla wszystkich ćwiczeń** — komponent SVG (`react-native-body-highlighter`, MIT) zasilany
+  polem `muscleGroups`; zero plików graficznych.
+- **Rysunki z Everkinetic** (CC BY-SA 4.0, 293 ćwiczenia, po 2 klatki: początek i koniec ruchu) tam, gdzie
+  mają odpowiednik; w modalu płynne przejście między klatkami. Wstępne dopasowanie po nazwach: ok. 60–100
+  z 272 ćwiczeń (77 nie ma nazwy angielskiej) — dokładną tabelę robi pierwszy krok zadania.
+- Pliki w APK (WebP: klatka 360 px ≈ 9 KB, miniatura ≈ 1 KB; całość poniżej ~5 MB), bez pobierania na
+  żądanie. Ekran „Licencje” z podpisem autora i licencji; przerobione rysunki zostają na CC BY-SA.
+
+**Odrzucone:**
+- free-exercise-db — opiekun nie zna pochodzenia obrazków (issue #2).
+- GIF-y Gym visual (m.in. exercises-dataset) — licencja tylko od właściciela, zakaz redystrybucji.
+- Pobieranie na żądanie — nowy kanał wychodzący (polityka, Data Safety) i brak obrazków offline.
+- Płatne zestawy (ExerciseDB ok. 300 $ jednorazowo, WorkoutLabs na wycenę) — plan B, jeśli pokrycie
+  rysunkami okaże się za małe; przed zakupem sprawdzić pochodzenie animacji.
+
+**Dlaczego:** Mapa mięśni daje każdemu ćwiczeniu obraz za darmo i bez ryzyka licencyjnego; rysunki
+dokładają technikę ruchu tam, gdzie istnieją. Pliki w APK zachowują aplikację offline i bez nowych
+kanałów wychodzących.
