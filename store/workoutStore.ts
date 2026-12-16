@@ -115,6 +115,8 @@ export const useWorkoutStore = create<WorkoutStore>((set) => ({
               rpe: lastSet ? lastSet.rpe : undefined,
               tempo: lastSet ? lastSet.tempo : undefined,
               restTime: lastSet ? lastSet.restTime : undefined,
+              duration: lastSet ? lastSet.duration : undefined,
+              distance: lastSet ? lastSet.distance : undefined,
               completed: false,
             };
 
