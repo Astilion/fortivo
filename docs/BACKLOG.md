@@ -9,7 +9,6 @@
 ## Otwarte pozycje audytu (→ M1.17)
 
 - **D8** — `saveWorkoutExercises` = DELETE + reinsert z nowymi ID (stąd guard blokujący edycję aktywnego treningu). Docelowo UPSERT + diff-prune jak w `saveActiveWorkoutSnapshot`.
-- **D10** — seed 272 ćwiczeń przy każdym boocie, bez transakcji.
 - **D11** — N+1 w `getWorkoutExercises` (do JOIN/IN).
 - **D12** — typy kłamiące na granicy serwis→UI (`WeeklyPlanDay.workout` non-null vs `null` + `as WeeklyPlan`, `{id,name} as Workout` w mailboxie).
 
@@ -216,6 +215,11 @@ Już śledzone wyżej/niżej: N+1 (D11), PR detection, multi-measurement.
   („addSet copies the planned duration of a timed exercise”); po poprawce zamienić go na `test`.
   **Zamknięte 2026-12-16 (PR #25):** `addSet` kopiuje z ostatniej serii także `duration` i `distance`;
   `test.failing` → `test`, nowy test dla dystansu.
+- **D10** — seed 272 ćwiczeń przy każdym boocie, bez transakcji.
+  **Zamknięte 2026-12-16 (PR #26):** `seedExercises` w jednej transakcji przez `runInTransaction`; statement
+  przygotowywany wewnątrz zadania, więc ponowna próba po reconnect (FORTIVO-8) nie sięga po martwe połączenie;
+  błąd `finalizeAsync` nie przykrywa błędu z pętli. SQL bez zmian. 7 testów w
+  `__tests__/services/exerciseService.test.ts`, 5/5 mutacji wykrytych. Wersjonowanie seedu poza zakresem.
 - **D13** — polska odmiana liczebników („2 treningów"); wzorzec istnieje w `WorkoutCard.getExerciseLabel`, wynieść jako `utils/plural.ts`.
   **Zamknięte 2026-11-02 (0.6.5):** `utils/plural.ts` (`polishPlural`) + test; użyte w Historii, Moim Treningu („serie”),
   szczegółach gotowca i obu kartach treningów (stary `getExerciseLabel` mylił się dla 22–24).
