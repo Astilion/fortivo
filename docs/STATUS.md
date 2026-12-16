@@ -1,9 +1,12 @@
-# Status — 2026-12-15
+# Status — 2026-12-16
 
-**Wersja:** 0.6.9 (produkcja) · **Migracja bazy:** v10 · **main:** 289c0d3
+**Wersja:** 0.6.9 (produkcja) · **Migracja bazy:** v10 · **main:** edb16f3
 
 ## Zrobione ostatnio
 
+- **Szkic treningu kopiuje czas i dystans** (PR #25): `workoutStore.addSet` kopiuje z ostatniej serii także
+  `duration` i `distance`, jak ekran aktywnego treningu — w kreatorze i edycji kolejna seria ćwiczenia na czas
+  albo na dystans nie ma już pustego pola. `test.failing` → `test`, nowy test dla dystansu. 222/222 testy.
 - **Odporny odczyt snapshotu `performance_data`** (PR #24): jedna walidacja kształtu (`parsePerformanceSnapshot`,
   do poziomu tablic i obiektów, bez `version`) dla prefillu przy starcie, nakładki w edycji i szczegółów
   historii. Uszkodzony snapshot = brak snapshotu: trening startuje z planu, edycja otwiera plan, wpis

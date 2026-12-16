@@ -37,12 +37,6 @@
   `getWeekStart` ma testy (`__tests__/utils/days.test.ts`), ale koniec okna (`setDate(+7)`) w
   `getWorkoutsThisWeek` i `getCompletedWorkoutsThisWeek` nie. Test na `createTestDb()`: wpis w historii tuż
   przed i tuż po granicy tygodnia, także w tygodniu ze zmianą czasu. Wiąże się z „Niedzielny ptaszek znika” (#8).
-- **Szkic treningu: nowa seria bez czasu i dystansu** (2026-12-15, `/code-review` przy PR #23).
-  `workoutStore.addSet` kopiuje z ostatniej serii tylko `reps`, `weight`, `rpe`, `tempo` i `restTime`, a pomija
-  `duration` i `distance`. Skutek: w kreatorze i edycji treningu przy ćwiczeniu na czas albo na dystans każda
-  dodana seria ma puste pole. Ekran aktywnego treningu robi to dobrze, bo kopiuje oba pola. Poprawka:
-  skopiować oba pola z `lastSet`. Test jest już w `__tests__/store/workoutStore.test.ts` jako `test.failing`
-  („addSet copies the planned duration of a timed exercise”); po poprawce zamienić go na `test`.
 - **`gh pr` w `/koniec` i `CLAUDE.md` nie działa w chmurze** (2026-12-15). Skill `/koniec`
   (`gh pr create --fill`) i reguła w „Git & commits” (`gh pr view --json state`) idą przez GraphQL,
   który w sesjach Claude Code w chmurze zwraca 403. Lokalnie działają. Zamiennik: `gh api` (REST).
@@ -214,6 +208,14 @@ Już śledzone wyżej/niżej: N+1 (D11), PR detection, multi-measurement.
   **Zamknięte 2026-12-15 (PR #24):** jedna walidacja kształtu (`parsePerformanceSnapshot`) dla prefillu,
   edycji i szczegółów historii; uszkodzony snapshot = brak snapshotu, bez cofania do starszego
   (`DECISIONS.md`, 2026-12-15). 16 nowych testów, `test.failing` → `test`.
+- **Szkic treningu: nowa seria bez czasu i dystansu** (2026-12-15, `/code-review` przy PR #23).
+  `workoutStore.addSet` kopiuje z ostatniej serii tylko `reps`, `weight`, `rpe`, `tempo` i `restTime`, a pomija
+  `duration` i `distance`. Skutek: w kreatorze i edycji treningu przy ćwiczeniu na czas albo na dystans każda
+  dodana seria ma puste pole. Ekran aktywnego treningu robi to dobrze, bo kopiuje oba pola. Poprawka:
+  skopiować oba pola z `lastSet`. Test jest już w `__tests__/store/workoutStore.test.ts` jako `test.failing`
+  („addSet copies the planned duration of a timed exercise”); po poprawce zamienić go na `test`.
+  **Zamknięte 2026-12-16 (PR #25):** `addSet` kopiuje z ostatniej serii także `duration` i `distance`;
+  `test.failing` → `test`, nowy test dla dystansu.
 - **D13** — polska odmiana liczebników („2 treningów"); wzorzec istnieje w `WorkoutCard.getExerciseLabel`, wynieść jako `utils/plural.ts`.
   **Zamknięte 2026-11-02 (0.6.5):** `utils/plural.ts` (`polishPlural`) + test; użyte w Historii, Moim Treningu („serie”),
   szczegółach gotowca i obu kartach treningów (stary `getExerciseLabel` mylił się dla 22–24).

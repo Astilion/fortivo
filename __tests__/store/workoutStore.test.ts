@@ -192,7 +192,7 @@ describe('workoutStore reducers', () => {
     ]);
   });
 
-  test.failing('addSet copies the planned duration of a timed exercise', () => {
+  test('addSet copies the planned duration of a timed exercise', () => {
     useWorkoutStore.getState().setExercises([
       {
         id: 'we_1',
@@ -204,6 +204,20 @@ describe('workoutStore reducers', () => {
     useWorkoutStore.getState().addSet('we_1');
 
     expect(setsOf('we_1')[1].duration).toBe(60);
+  });
+
+  test('addSet copies the planned distance of a distance exercise', () => {
+    useWorkoutStore.getState().setExercises([
+      {
+        id: 'we_1',
+        exercise: exercise('ex_1', 'distance'),
+        sets: [plannedSet('ws_1', { reps: 1, weight: 0, distance: 400 })],
+      },
+    ]);
+
+    useWorkoutStore.getState().addSet('we_1');
+
+    expect(setsOf('we_1')[1].distance).toBe(400);
   });
 
   test('removeSet removes only the target set', () => {
