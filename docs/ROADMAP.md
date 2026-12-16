@@ -11,11 +11,12 @@ Pozostałe trzy dokumenty w `docs/`:
 
 ## Pozycjonowanie — filtr każdej decyzji
 
-> **Fortivo = prywatny dziennik siłowni po polsku: bez konta, bez chmury, bez social
-> feedu. Szybki jak notes, mądrzejszy niż notes.**
+> **Fortivo = prywatny dziennik siłowni po polsku: bez obowiązkowego konta, dane treningowe
+> na telefonie, bez social feedu. Szybki jak notes, mądrzejszy niż notes.**
 
 Każda nowa pozycja przechodzi test: *czy to służy prywatnemu, szybkiemu, polskiemu
-dziennikowi bez konta?*
+dziennikowi, który działa bez konta?* Konto (od v0.10) jest opcjonalne i nie przechowuje
+danych treningowych (`DECISIONS.md` 2026-12-16).
 
 Czym Fortivo świadomie **nie** jest:
 
@@ -124,6 +125,10 @@ mierzenia, czy wraca. Paywall ma jedną premierę i nie może wyjść pusty.
 - własna klawiatura do logowania: kopiuj poprzednią serię, ustaw wszystkim, +/−
 - kalkulator talerzy i szacowane 1RM w miejscu logowania
 - supersety w UI — kolumna w bazie istnieje od dawna, brakuje wyłącznie interfejsu
+- **wizualizacje ćwiczeń — darmowe**: miniatura i podgląd w aktywnym treningu, na liście
+  i przy dodawaniu ćwiczenia. Mapa mięśni (SVG) dla każdego ćwiczenia + rysunki ruchu
+  (Everkinetic, CC BY-SA 4.0) tam, gdzie istnieją; pliki w aplikacji, działa offline
+  (`DECISIONS.md` 2026-12-16)
 
 ### ⏳ v0.9 „Premium content"
 
@@ -133,15 +138,30 @@ mierzenia, czy wraca. Paywall ma jedną premierę i nie może wyjść pusty.
 - paczki planów treningowych przygotowane z trenerem-partnerem; technicznie mechanizm
   kopiowania presetów planów istnieje od M1.14
 - sugestie kolejnego treningu, zgodność z planem, rotacja A/B
+- **plany wielotygodniowe**: cykl kilku tygodni, „tydzień X z N”, odhaczanie wykonanych
+  treningów i postęp cyklu — darmowe; automatyczna progresja, deload i mnożniki — Pro
+  (`DECISIONS.md` 2026-12-16)
 - import z innych dzienników treningowych — historia jest kotwicą przy przesiadce
-- ❌ odrzucone: periodyzacja, deload weeks, bloki treningowe (kupiec tych funkcji ma
-  już własny system — budować dopiero na jawny popyt) · marketplace szablonów (bez
-  masy użytkowników to pustynia) · eksport PDF (to potrzeba trenera, nie użytkownika)
+- ❌ odrzucone: marketplace szablonów (bez masy użytkowników to pustynia) · eksport PDF
+  (to potrzeba trenera, nie użytkownika)
+
+### ⏳ v0.10 „Konto"
+
+Minimalne, **opcjonalne** konto przed monetyzacją (`DECISIONS.md` 2026-12-16):
+
+- logowanie e-mailem albo kontem Google; backend w regionie UE od pierwszego dnia
+- konto przechowuje tylko tożsamość i status Pro — zakup przechodzi z telefonu na konto
+  i wraca po zalogowaniu na nowym urządzeniu
+- **dane treningowe, waga i pomiary zostają na telefonie**; kopia nadal na Dysku Google
+  użytkownika (v0.7)
+- usuwanie konta w aplikacji i przez formularz WWW, polityka prywatności i Data Safety
+  zaktualizowane przed wydaniem
+- aplikacja bez logowania działa dokładnie jak dziś
 
 ### ⏳ v1.0 „Pro" — monetyzacja
 
 Warunek wejścia: pełne statystyki + co najmniej jedna paczka planów + 2–3 narzędzia
-logowania. Model i cennik są poza tym dokumentem.
+logowania + konto z v0.10. Model i cennik są poza tym dokumentem.
 
 ### ⏳ „Wrapped" — 2027
 
@@ -155,9 +175,9 @@ feature premium. Edycja 2026 nie powstała; pierwsza w 2027 (`DECISIONS.md` 2026
 ## 🚪 Faza 3 — konto i sync
 
 Cel to **nie** „multi-device sync", tylko dane widoczne dla trenera (Faza 4).
-Przeniesienie danych na nowy telefon załatwia od v0.7 kopia na Dysku Google użytkownika,
-więc konto i własna chmura powstają **razem z panelem trenera**, nie wcześniej
-(`DECISIONS.md` 2026-12-02). Multi-device jest produktem ubocznym. Około 80% danych
+Przeniesienie danych na nowy telefon załatwia od v0.7 kopia na Dysku Google użytkownika.
+Konto istnieje od v0.10, ale **dane treningowe w naszej chmurze** pojawiają się dopiero
+**razem z panelem trenera** (`DECISIONS.md` 2026-12-02, 2026-12-16). Multi-device jest produktem ubocznym. Około 80% danych
 w tej aplikacji jest append-only i nie konfliktuje wcale, co pozwala dowozić wartość etapami.
 
 **Bramka wejścia — obie muszą puścić:**
@@ -166,7 +186,7 @@ w tej aplikacji jest append-only i nie konfliktuje wcale, co pozwala dowozić wa
    kopia na Dysku z v0.7 gasi potrzebę backupu bez naszej chmury
 2. **warunki techniczne** — stabilne ID (M1.17), import JSON (v0.7), testy migracyjne
 
-**Etapy:** konto + push append-only + pobieranie planów (to już wystarcza pod panel
+**Etapy:** push append-only na istniejące konto + pobieranie planów (to już wystarcza pod panel
 trenera) → pełny sync dwukierunkowy (najtrudniejszy i najmniej wartościowy kawałek;
 może czekać dowolnie długo).
 
