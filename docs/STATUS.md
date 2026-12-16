@@ -1,9 +1,15 @@
 # Status — 2026-12-16
 
-**Wersja:** 0.6.9 (produkcja) · **Migracja bazy:** v10 · **main:** edb16f3
+**Wersja:** 0.6.9 (produkcja) · **Migracja bazy:** v10 · **main:** 6a8701b
 
 ## Zrobione ostatnio
 
+- **Seed biblioteki ćwiczeń w jednej transakcji** (PR #26, D10): `seedExercises` przez `runInTransaction` zamiast
+  272 osobnych commitów — błąd w środku nie zostawia biblioteki w połowie zaktualizowanej, a martwe połączenie
+  (FORTIVO-8) powtarza cały seed na nowym, także gdy `finalizeAsync` rzuca inny błąd (uwaga z `/code-review`).
+  Nowy `exerciseService.test.ts` (7 testów: idempotencja, własne ćwiczenie z tym samym id, powiązania po
+  ponownym seedzie, atomowość wstawiania i aktualizacji, dwa warianty reconnectu); 5/5 mutacji wykrytych.
+  229/229 testów.
 - **Szkic treningu kopiuje czas i dystans** (PR #25): `workoutStore.addSet` kopiuje z ostatniej serii także
   `duration` i `distance`, jak ekran aktywnego treningu — w kreatorze i edycji kolejna seria ćwiczenia na czas
   albo na dystans nie ma już pustego pola. `test.failing` → `test`, nowy test dla dystansu. 222/222 testy.
@@ -68,6 +74,6 @@
 
 ## Następny krok
 
-- M1.17 dalej: D8/D10/D12. Następnie v0.7 (kopia na Dysku Google).
+- M1.17 dalej: D8/D12. Następnie v0.7 (kopia na Dysku Google).
 - Link do Sklepu Play w CV, prośba do testerów o opinie, odpowiedzi na opinie.
 - Osobna sesja: odświeżenie `ARCHITEKTURA.md` i materiałów `rekrutacja/` (audyt §8).
