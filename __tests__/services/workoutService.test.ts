@@ -1351,10 +1351,13 @@ describe('the "this week" window on a real SQLite database', () => {
       .run(id, LOCAL_USER_ID, completedAt.toISOString());
   };
 
-  const insertAroundBoundaries = ({ start, end }: WeekWindowCase) => {
-    insertCompletedAt('wh_before_start', new Date(start.getTime() - 1));
+  const insertInsideBoundaries = ({ start, end }: WeekWindowCase) => {
     insertCompletedAt('wh_at_start', start);
     insertCompletedAt('wh_before_end', new Date(end.getTime() - 1));
+  };
+
+  const insertOutsideBoundaries = ({ start, end }: WeekWindowCase) => {
+    insertCompletedAt('wh_before_start', new Date(start.getTime() - 1));
     insertCompletedAt('wh_at_end', end);
   };
 
@@ -1379,9 +1382,14 @@ describe('the "this week" window on a real SQLite database', () => {
   test.each(WEEK_WINDOW_CASES.map((c) => [c.label, c] as const))(
     'getWorkoutsThisWeek in %s counts from local midnight of the first day up to, not including, local midnight seven days later',
     async (_label, c) => {
-      insertAroundBoundaries(c);
       jest.useFakeTimers({ now: c.now });
 
+      // Checked in two steps: a window shifted by an hour loses one entry at the
+      // start and gains one at the end, so a single count would still be 2.
+      insertInsideBoundaries(c);
+      expect(await workoutService.getWorkoutsThisWeek(c.weekStartsOn)).toBe(2);
+
+      insertOutsideBoundaries(c);
       expect(await workoutService.getWorkoutsThisWeek(c.weekStartsOn)).toBe(2);
     },
   );
@@ -1389,7 +1397,8 @@ describe('the "this week" window on a real SQLite database', () => {
   test.each(WEEK_WINDOW_CASES.map((c) => [c.label, c] as const))(
     'getCompletedWorkoutsThisWeek in %s returns only entries inside the local week',
     async (_label, c) => {
-      insertAroundBoundaries(c);
+      insertInsideBoundaries(c);
+      insertOutsideBoundaries(c);
       jest.useFakeTimers({ now: c.now });
 
       const rows = await workoutService.getCompletedWorkoutsThisWeek(
