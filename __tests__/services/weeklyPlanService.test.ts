@@ -174,3 +174,79 @@ describe('saving a weekly plan is all-or-nothing (savePlanWithDays)', () => {
     expect(dayRows()).toHaveLength(2);
   });
 });
+
+describe('reading a weekly plan (getWeeklyPlan)', () => {
+  let t: TestDb;
+  let planService: WeeklyPlanService;
+  let workoutService: WorkoutService;
+  let pushId: string;
+  let pullId: string;
+
+  beforeEach(async () => {
+    jest.clearAllMocks();
+    t = createTestDb();
+    await runMigrations(t.db);
+    planService = new WeeklyPlanService(t.db);
+    workoutService = new WorkoutService(t.db);
+    const create = async (name: string) =>
+      (
+        await workoutService.createWorkout({
+          name,
+          date: new Date('2026-09-20T16:00:00.000Z'),
+          completed: false,
+        })
+      ).id;
+    pushId = await create('Push');
+    pullId = await create('Pull');
+  });
+
+  afterEach(() => {
+    t.raw.close();
+  });
+
+  const savePlan = () =>
+    planService.savePlanWithDays(null, 'PPL', [
+      { dayOfWeek: 1, workoutId: pushId, isRestDay: false },
+      { dayOfWeek: 3, workoutId: pullId, isRestDay: false },
+      { dayOfWeek: 5, dayName: 'Regeneracja', isRestDay: true },
+    ]);
+
+  test('a day with a workout carries only its id and name', async () => {
+    const plan = await planService.getWeeklyPlan(await savePlan());
+
+    expect(plan?.days[0]).toStrictEqual({
+      id: expect.any(String),
+      dayOfWeek: 1,
+      dayName: undefined,
+      isRestDay: false,
+      workout: { id: pushId, name: 'Push' },
+    });
+  });
+
+  test('a rest day has no workout', async () => {
+    const plan = await planService.getWeeklyPlan(await savePlan());
+
+    expect(plan?.days[2]).toMatchObject({
+      dayOfWeek: 5,
+      dayName: 'Regeneracja',
+      isRestDay: true,
+      workout: null,
+    });
+  });
+
+  test('a day whose workout was deleted stays in the plan without a workout', async () => {
+    const planId = await savePlan();
+    await planService.setWeeklyPlanActive(planId);
+
+    await workoutService.deleteWorkout(pullId);
+
+    const plan = await planService.getActivePlan();
+    expect(
+      plan?.days.map((d) => [d.dayOfWeek, d.workout, d.isRestDay]),
+    ).toEqual([
+      [1, { id: pushId, name: 'Push' }, false],
+      [3, null, false],
+      [5, null, true],
+    ]);
+  });
+});

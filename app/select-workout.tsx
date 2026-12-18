@@ -2,7 +2,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import colors from '@/constants/Colors';
 import { useApp } from '@/providers/AppProvider';
 import { useWeeklyPlanStore } from '@/store/weeklyPlanStore';
-import { Workout, WorkoutRow, WorkoutWithCountRow } from '@/types/training';
+import { WorkoutRow, WorkoutWithCountRow } from '@/types/training';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -41,7 +41,7 @@ export default function SelectWorkoutScreen() {
   );
 
   const handleSelect = (workout: WorkoutRow) => {
-    setPendingWorkout({ id: workout.id, name: workout.name } as Workout);
+    setPendingWorkout({ id: workout.id, name: workout.name });
     router.back();
   };
 

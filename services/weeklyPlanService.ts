@@ -4,7 +4,6 @@ import {
   WeeklyPlanDayRow,
   WeeklyPlan,
   WeeklyPlanWithDays,
-  Workout,
   PlanDayInput,
 } from '@/types/training';
 import { generateId } from '@/database/database';
@@ -195,13 +194,10 @@ export class WeeklyPlanService {
         dayName: row.day_name ?? undefined,
         isRestDay: row.is_rest_day === 1,
         workout: row.workout_id
-          ? ({
-              id: row.workout_id,
-              name: row.workout_name ?? '',
-            } as Workout)
+          ? { id: row.workout_id, name: row.workout_name ?? '' }
           : null,
       })),
-    } as WeeklyPlan;
+    };
   }
 
   async clearActivePlan(): Promise<void> {

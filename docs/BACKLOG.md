@@ -10,7 +10,6 @@
 
 - **D8** — `saveWorkoutExercises` = DELETE + reinsert z nowymi ID (stąd guard blokujący edycję aktywnego treningu). Docelowo UPSERT + diff-prune jak w `saveActiveWorkoutSnapshot`.
 - **D11** — N+1 w `getWorkoutExercises` (do JOIN/IN).
-- **D12** — typy kłamiące na granicy serwis→UI (`WeeklyPlanDay.workout` non-null vs `null` + `as WeeklyPlan`, `{id,name} as Workout` w mailboxie).
 
 ## Reszta / drobne
 
@@ -36,6 +35,11 @@
   (`gh pr create --fill`) i reguła w „Git & commits” (`gh pr view --json state`) idą przez GraphQL,
   który w sesjach Claude Code w chmurze zwraca 403. Lokalnie działają. Zamiennik: `gh api` (REST).
 - Reszta **D6** — pełne przejście loaderów na `useAsyncLoader`.
+- **`createWorkout` zwraca `as Workout`** (2026-12-18, PR #29). `workoutService.createWorkout` zwraca
+  `{ id, ...workout, exercises: [], createdAt } as Workout` — `createdAt` nie istnieje w `Workout`, a cast to
+  ukrywa. Poza zakresem D12, bo to metoda zapisu (strefa tylko-plan dla autopilota). Poprawić przy najbliższej
+  zmianie `createWorkout`: zwracać typ zgodny z tym, co caller naprawdę czyta (dziś `create-workout.tsx`
+  bierze tylko `id`).
 - Reszta **D14** — drobne.
 - Import/restore danych — domyka pętlę bezpieczeństwa; zaplanowane w v0.7 razem z automatyczną kopią
   na Google Drive użytkownika (`DECISIONS.md`, 2026-12-02).
@@ -302,3 +306,8 @@ Już śledzone wyżej/niżej: N+1 (D11), PR detection, multi-measurement.
   **Zamknięte 2026-12-17 (PR #28):** blok „the "this week" window on a real SQLite database”
   w `workoutService.test.ts` — wpisy 1 ms przed/na początku i 1 ms przed/na końcu okna, `weekStartsOn`
   1, 0 i 6, tygodnie ze zmianą czasu (167 h i 169 h). Serwis liczy okno poprawnie; 11/11 mutacji wykrytych.
+- **D12** — typy kłamiące na granicy serwis→UI (`WeeklyPlanDay.workout` non-null vs `null` + `as WeeklyPlan`, `{id,name} as Workout` w mailboxie).
+  **Zamknięte 2026-12-18 (PR #29):** typ `WorkoutRef` (`{ id, name }`), `WeeklyPlanDay.workout: WorkoutRef | null`,
+  mailbox `pendingWorkout: WorkoutRef | null`; bez castów `as Workout`/`as WeeklyPlan` w planach i w
+  `select-workout.tsx`. Zachowanie bez zmian. Testy: `__tests__/components/DayCard.test.tsx` (dzień bez treningu,
+  odpoczynek, brak dnia, dzień z treningiem) i odczyt planu w `weeklyPlanService.test.ts`.

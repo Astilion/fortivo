@@ -61,11 +61,16 @@ export interface Workout {
 }
 
 // Weekly Plan
+export interface WorkoutRef {
+  id: string;
+  name: string;
+}
+
 export interface WeeklyPlanDay {
   id: string;
   dayOfWeek: number;
   dayName?: string; // Optional custom name like "Push Day A"
-  workout: Workout;
+  workout: WorkoutRef | null;
   isRestDay: boolean;
 }
 

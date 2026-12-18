@@ -1231,3 +1231,22 @@ blisko zera.
 **Dlaczego:** Mapa mięśni daje każdemu ćwiczeniu obraz za darmo i bez ryzyka licencyjnego; rysunki
 dokładają technikę ruchu tam, gdzie istnieją. Pliki w APK zachowują aplikację offline i bez nowych
 kanałów wychodzących.
+
+---
+
+## 2026-12-18 — Częściowe dane w typach jako osobny typ (`WorkoutRef`), nie cast do pełnego
+
+**Kontekst:** D12. Dzień planu i mailbox wyboru treningu niosą tylko `id` i `name` treningu, a typy
+obiecywały pełny `Workout` (casty `as Workout`/`as WeeklyPlan`). Zadanie zakładało `workout: Workout | null`.
+
+**Decyzja:** osobny typ `WorkoutRef` (`{ id, name }`); `WeeklyPlanDay.workout: WorkoutRef | null`,
+`pendingWorkout: WorkoutRef | null`.
+
+**Odrzucone:**
+- `Workout | null` — naprawia tylko `null`; cast w `buildWeeklyPlan` musiałby zostać, bo serwis nie ma
+  `date`, `exercises`, `completed`.
+- `Pick<Workout, 'id' | 'name'>` — to samo w praktyce, ale bez nazwy, którą można powtórzyć w kolejnych
+  mailboxach i odczytach.
+
+**Dlaczego:** Typ ma mówić, co naprawdę przychodzi z serwisu. Ekran, który sięgnie po `exercises` dnia planu,
+dostaje błąd kompilacji zamiast `undefined` w runtime.
