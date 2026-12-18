@@ -1,13 +1,13 @@
 import { create } from 'zustand';
-import { WeeklyPlan, WeeklyPlanWithDays, Workout } from '@/types/training';
+import { WeeklyPlan, WeeklyPlanWithDays, WorkoutRef } from '@/types/training';
 
 interface WeeklyPlanStore {
   weeklyPlans: WeeklyPlanWithDays[];
   activePlan: WeeklyPlan | null;
-  pendingWorkout: Workout | null;
+  pendingWorkout: WorkoutRef | null;
   setWeeklyPlans: (plans: WeeklyPlanWithDays[]) => void;
   setActivePlan: (plan: WeeklyPlan | null) => void;
-  setPendingWorkout: (workout: Workout | null) => void;
+  setPendingWorkout: (workout: WorkoutRef | null) => void;
   clearPendingWorkout: () => void;
 }
 
@@ -17,7 +17,7 @@ export const useWeeklyPlanStore = create<WeeklyPlanStore>((set) => ({
   pendingWorkout: null,
   setWeeklyPlans: (plans: WeeklyPlanWithDays[]) => set({ weeklyPlans: plans }),
   setActivePlan: (plan: WeeklyPlan | null) => set({ activePlan: plan }),
-  setPendingWorkout: (workout: Workout | null) =>
+  setPendingWorkout: (workout: WorkoutRef | null) =>
     set({ pendingWorkout: workout }),
   clearPendingWorkout: () => set({ pendingWorkout: null }),
 }));
