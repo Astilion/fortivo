@@ -1,9 +1,14 @@
-# Status — 2026-12-16
+# Status — 2026-12-17
 
-**Wersja:** 0.6.9 (produkcja) · **Migracja bazy:** v10 · **main:** 6a8701b
+**Wersja:** 0.6.9 (produkcja) · **Migracja bazy:** v10 · **main:** e3de07c
 
 ## Zrobione ostatnio
 
+- **Testy okna „ten tydzień”** (PR #28): `getWorkoutsThisWeek` i `getCompletedWorkoutsThisWeek` na
+  `createTestDb()` — wpisy tuż przed i tuż po początku oraz końcu okna, `weekStartsOn` 1, 0 i 6, tygodnie ze
+  zmianą czasu w marcu i październiku. Serwis liczy okno poprawnie (także przy niedzielnym starcie — „Niedzielny
+  ptaszek” #8 nie odtwarza się w serwisie). 11/11 mutacji wykrytych; mutacja `setUTCHours` w `getWeekStart` wykazała, że
+  sam licznik nie widzi okna przesuniętego o godzinę — licznik sprawdzany teraz w dwóch krokach. 250/250 testów.
 - **Seed biblioteki ćwiczeń w jednej transakcji** (PR #26, D10): `seedExercises` przez `runInTransaction` zamiast
   272 osobnych commitów — błąd w środku nie zostawia biblioteki w połowie zaktualizowanej, a martwe połączenie
   (FORTIVO-8) powtarza cały seed na nowym, także gdy `finalizeAsync` rzuca inny błąd (uwaga z `/code-review`).

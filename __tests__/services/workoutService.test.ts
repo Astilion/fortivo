@@ -1266,3 +1266,149 @@ describe('WorkoutService on a real SQLite database', () => {
     );
   });
 });
+
+const HOUR_MS = 60 * 60 * 1000;
+
+type WeekWindowCase = {
+  label: string;
+  weekStartsOn: number;
+  now: Date;
+  start: Date;
+  end: Date;
+  hours: number;
+};
+
+const WEEK_WINDOW_CASES: WeekWindowCase[] = [
+  {
+    label: 'a regular Monday-start week',
+    weekStartsOn: 1,
+    now: new Date(2026, 11, 16, 12, 0),
+    start: new Date(2026, 11, 14),
+    end: new Date(2026, 11, 21),
+    hours: 168,
+  },
+  {
+    label: 'a regular Sunday-start week, late on Saturday',
+    weekStartsOn: 0,
+    now: new Date(2026, 11, 19, 23, 30),
+    start: new Date(2026, 11, 13),
+    end: new Date(2026, 11, 20),
+    hours: 168,
+  },
+  {
+    label: 'a regular Saturday-start week',
+    weekStartsOn: 6,
+    now: new Date(2026, 11, 18, 8, 0),
+    start: new Date(2026, 11, 12),
+    end: new Date(2026, 11, 19),
+    hours: 168,
+  },
+  {
+    label: 'a Monday-start week with the spring DST change',
+    weekStartsOn: 1,
+    now: new Date(2026, 2, 29, 12, 0),
+    start: new Date(2026, 2, 23),
+    end: new Date(2026, 2, 30),
+    hours: 167,
+  },
+  {
+    label: 'a Monday-start week with the autumn DST change',
+    weekStartsOn: 1,
+    now: new Date(2026, 9, 25, 12, 0),
+    start: new Date(2026, 9, 19),
+    end: new Date(2026, 9, 26),
+    hours: 169,
+  },
+  {
+    label: 'a Sunday-start week opening on the spring DST change',
+    weekStartsOn: 0,
+    now: new Date(2026, 2, 29, 12, 0),
+    start: new Date(2026, 2, 29),
+    end: new Date(2026, 3, 5),
+    hours: 167,
+  },
+  {
+    label: 'a Sunday-start week opening on the autumn DST change',
+    weekStartsOn: 0,
+    now: new Date(2026, 9, 31, 20, 0),
+    start: new Date(2026, 9, 25),
+    end: new Date(2026, 10, 1),
+    hours: 169,
+  },
+];
+
+describe('the "this week" window on a real SQLite database', () => {
+  let t: TestDb;
+  let workoutService: WorkoutService;
+
+  const insertCompletedAt = (id: string, completedAt: Date) => {
+    t.raw
+      .prepare(
+        `INSERT INTO workout_history
+           (id, workout_id, workout_name, user_id, completed_at, actual_duration)
+         VALUES (?, NULL, 'FBW A', ?, ?, 60)`,
+      )
+      .run(id, LOCAL_USER_ID, completedAt.toISOString());
+  };
+
+  const insertInsideBoundaries = ({ start, end }: WeekWindowCase) => {
+    insertCompletedAt('wh_at_start', start);
+    insertCompletedAt('wh_before_end', new Date(end.getTime() - 1));
+  };
+
+  const insertOutsideBoundaries = ({ start, end }: WeekWindowCase) => {
+    insertCompletedAt('wh_before_start', new Date(start.getTime() - 1));
+    insertCompletedAt('wh_at_end', end);
+  };
+
+  beforeEach(async () => {
+    t = createTestDb();
+    await runMigrations(t.db);
+    workoutService = new WorkoutService(t.db);
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+    t.raw.close();
+  });
+
+  test.each(WEEK_WINDOW_CASES.map((c) => [c.label, c] as const))(
+    'the fixture for %s spans the expected number of hours',
+    (_label, { start, end, hours }) => {
+      expect((end.getTime() - start.getTime()) / HOUR_MS).toBe(hours);
+    },
+  );
+
+  test.each(WEEK_WINDOW_CASES.map((c) => [c.label, c] as const))(
+    'getWorkoutsThisWeek in %s counts from local midnight of the first day up to, not including, local midnight seven days later',
+    async (_label, c) => {
+      jest.useFakeTimers({ now: c.now });
+
+      // Checked in two steps: a window shifted by an hour loses one entry at the
+      // start and gains one at the end, so a single count would still be 2.
+      insertInsideBoundaries(c);
+      expect(await workoutService.getWorkoutsThisWeek(c.weekStartsOn)).toBe(2);
+
+      insertOutsideBoundaries(c);
+      expect(await workoutService.getWorkoutsThisWeek(c.weekStartsOn)).toBe(2);
+    },
+  );
+
+  test.each(WEEK_WINDOW_CASES.map((c) => [c.label, c] as const))(
+    'getCompletedWorkoutsThisWeek in %s returns only entries inside the local week',
+    async (_label, c) => {
+      insertInsideBoundaries(c);
+      insertOutsideBoundaries(c);
+      jest.useFakeTimers({ now: c.now });
+
+      const rows = await workoutService.getCompletedWorkoutsThisWeek(
+        c.weekStartsOn,
+      );
+
+      expect(rows.map((row) => row.id).sort()).toEqual([
+        'wh_at_start',
+        'wh_before_end',
+      ]);
+    },
+  );
+});

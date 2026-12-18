@@ -32,10 +32,6 @@
 - **Liczniki: `count || 0`** (2026-12-15, `/code-review` przy PR #22). `workoutService` (4 metody liczące,
   m.in. `getWorkoutsThisWeek`) i `exerciseService.countWorkoutsUsingExercise` zwracają `result?.count || 0`
   wbrew regule „`??` nie `||`” — dziś wynik ten sam (`0 || 0`). Poprawić przy najbliższej zmianie tych metod.
-- **Okno „ten tydzień” bez testu na poziomie serwisu** (2026-12-15, `/code-review` przy PR #22).
-  `getWeekStart` ma testy (`__tests__/utils/days.test.ts`), ale koniec okna (`setDate(+7)`) w
-  `getWorkoutsThisWeek` i `getCompletedWorkoutsThisWeek` nie. Test na `createTestDb()`: wpis w historii tuż
-  przed i tuż po granicy tygodnia, także w tygodniu ze zmianą czasu. Wiąże się z „Niedzielny ptaszek znika” (#8).
 - **`gh pr` w `/koniec` i `CLAUDE.md` nie działa w chmurze** (2026-12-15). Skill `/koniec`
   (`gh pr create --fill`) i reguła w „Git & commits” (`gh pr view --json state`) idą przez GraphQL,
   który w sesjach Claude Code w chmurze zwraca 403. Lokalnie działają. Zamiennik: `gh api` (REST).
@@ -149,6 +145,8 @@ Już śledzone wyżej/niżej: N+1 (D11), PR detection, multi-measurement.
   Przy wdrażaniu: `confirmAction` + sprawdzić skutki dla `exercise_progress` i statystyk.
 - **Niedzielny ptaszek znika** (#8) — w kodzie nie widać błędu (`getCompletedWorkoutsThisWeek` +
   `getWeekStart(weekStartsOn)`); niepotwierdzone, do odtworzenia na urządzeniu.
+  Od 2026-12-17 (PR #28) okno tygodnia w serwisie ma testy, także dla `weekStartsOn = 0` i tygodni ze zmianą
+  czasu — przyczyny szukać poza serwisem (hook `useWeeklyPlanData`, ekran, urządzenie).
 - **Duplikat nazwy po ponownym skopiowaniu gotowca** (#9) — `copyPresetWorkoutToUserWorkouts` zapisuje
   `preset.name` bez sprawdzenia; drugi trening o tej samej nazwie bez komunikatu.
 - **Po skopiowaniu gotowca** `router.back()` zostaje w zakładce „Gotowe” — rozważyć przejście do
@@ -297,3 +295,10 @@ Już śledzone wyżej/niżej: N+1 (D11), PR detection, multi-measurement.
   zostanie odrzucony.
   **Zamknięte 2026-12-03:** ruleset „Ochrona main” wymaga PR-a i zielonego checku `ci`, bez wyjątków
   (`DECISIONS.md`, 2026-12-03).
+- **Okno „ten tydzień” bez testu na poziomie serwisu** (2026-12-15, `/code-review` przy PR #22).
+  `getWeekStart` ma testy (`__tests__/utils/days.test.ts`), ale koniec okna (`setDate(+7)`) w
+  `getWorkoutsThisWeek` i `getCompletedWorkoutsThisWeek` nie. Test na `createTestDb()`: wpis w historii tuż
+  przed i tuż po granicy tygodnia, także w tygodniu ze zmianą czasu. Wiąże się z „Niedzielny ptaszek znika” (#8).
+  **Zamknięte 2026-12-17 (PR #28):** blok „the "this week" window on a real SQLite database”
+  w `workoutService.test.ts` — wpisy 1 ms przed/na początku i 1 ms przed/na końcu okna, `weekStartsOn`
+  1, 0 i 6, tygodnie ze zmianą czasu (167 h i 169 h). Serwis liczy okno poprawnie; 11/11 mutacji wykrytych.
