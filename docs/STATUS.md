@@ -1,9 +1,14 @@
-# Status — 2026-12-17
+# Status — 2026-12-18
 
-**Wersja:** 0.6.9 (produkcja) · **Migracja bazy:** v10 · **main:** e3de07c
+**Wersja:** 0.6.9 (produkcja) · **Migracja bazy:** v10 · **main:** 5f3033b
 
 ## Zrobione ostatnio
 
+- **Typy planów bez kłamstw** (PR #29, D12): `WorkoutRef` (`{ id, name }`) zamiast pełnego `Workout` tam, gdzie
+  serwis i wybór treningu mają tylko id i nazwę; `WeeklyPlanDay.workout: WorkoutRef | null`, mailbox
+  `pendingWorkout: WorkoutRef | null`, bez castów `as Workout`/`as WeeklyPlan`. Zachowanie bez zmian (zero zmian
+  w SQL i zapisie). Nowe testy: `DayCard` (dzień bez treningu, odpoczynek) i odczyt planu na `createTestDb()`
+  (także dzień po usunięciu treningu). Cast w `createWorkout` (metoda zapisu) zostaje — BACKLOG. 257/257 testów.
 - **Testy okna „ten tydzień”** (PR #28): `getWorkoutsThisWeek` i `getCompletedWorkoutsThisWeek` na
   `createTestDb()` — wpisy tuż przed i tuż po początku oraz końcu okna, `weekStartsOn` 1, 0 i 6, tygodnie ze
   zmianą czasu w marcu i październiku. Serwis liczy okno poprawnie (także przy niedzielnym starcie — „Niedzielny
@@ -79,6 +84,6 @@
 
 ## Następny krok
 
-- M1.17 dalej: D8/D12. Następnie v0.7 (kopia na Dysku Google).
+- M1.17 dalej: D8. Następnie v0.7 (kopia na Dysku Google).
 - Link do Sklepu Play w CV, prośba do testerów o opinie, odpowiedzi na opinie.
 - Osobna sesja: odświeżenie `ARCHITEKTURA.md` i materiałów `rekrutacja/` (audyt §8).
